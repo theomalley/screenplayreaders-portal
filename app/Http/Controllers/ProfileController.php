@@ -1,5 +1,10 @@
 <?php
 
+// v1.13 — 2026-11-28 | FIX: testRoom() now renders the room embedded on a portal page
+//                      (video-consulting.test-room) instead of Redirect::away() sending the
+//                      user off to the raw screenplayreaders.whereby.com URL in a new tab —
+//                      matches the embedded pattern already used for real booked calls (see
+//                      video-consulting/partials/call-details.blade.php).
 // v1.12 — 2026-11-27 | updateBio() now enforces wordLimitRule(200) on bio for a reader (self-
 //                      service). Not applied to admin/editor self-edits through this same
 //                      method — see profile/edit.blade.php's conditional word-count display.
@@ -240,13 +245,14 @@ class ProfileController extends Controller
     }
 
     /**
-     * Opens this reader/admin/editor's always-available Whereby test room (lazily created or
-     * renewed on first/next use) so they can check their camera/mic without a real booking.
-     * Same role gate as the rest of the Video Consulting Settings card — anyone who can see
-     * that card can use this. Uses VideoConsultingAccess::updateReaderProfileShell()'s
-     * create-or-fetch so an admin/editor with no ReaderProfile row yet still gets one.
+     * Renders this reader/admin/editor's always-available Whereby test room (lazily created or
+     * renewed on first/next use) embedded on a portal page, so they can check their camera/mic
+     * without a real booking or leaving the site. Same role gate as the rest of the Video
+     * Consulting Settings card — anyone who can see that card can use this. Uses
+     * VideoConsultingAccess::updateReaderProfileShell()'s create-or-fetch so an admin/editor
+     * with no ReaderProfile row yet still gets one.
      */
-    public function testRoom(Request $request): RedirectResponse
+    public function testRoom(Request $request): View
     {
         $user = $request->user();
         abort_unless($user->isReader() || $user->isAdminOrEditor(), 403);
@@ -254,7 +260,7 @@ class ProfileController extends Controller
         $profile = VideoConsultingAccess::updateReaderProfileShell($user, []);
         $url = app(VideoConsultingCallService::class)->getOrCreateTestRoomUrl($profile);
 
-        return Redirect::away($url);
+        return view('video-consulting.test-room', ['roomUrl' => $url]);
     }
 
     /**
