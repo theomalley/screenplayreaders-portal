@@ -231,6 +231,42 @@
                                                     $coverageStreamUrl   = $pdfId ? route('assignments.streamCoverage', $assignment) : null;
                                                     $coverageDownloadUrl = $pdfId ? "https://drive.google.com/uc?export=download&id={$pdfId}" : null;
                                                 @endphp
+                                                @if ($assignment->assignment_type === \App\Models\Assignment::TYPE_VIDEO_CONSULTING)
+                                                    @php
+                                                        $vcCanPlay = $assignment->video_consulting_recording_path && ! $assignment->video_consulting_recording_deleted_from_spaces_at;
+                                                    @endphp
+                                                    <div class="flex items-center gap-1.5" x-data="{ transcriptOpen: false }">
+                                                        <span class="text-xs font-medium text-gray-500" title="{{ $initials }}">{{ $initials }}</span>
+                                                        @if ($assignment->video_consulting_transcript)
+                                                            <button @click="transcriptOpen = true" type="button"
+                                                                    class="text-[10px] text-indigo-500 hover:text-indigo-700 underline leading-none">transcript</button>
+                                                        @else
+                                                            <span class="text-[10px] text-gray-400" title="No transcript on file">no transcript</span>
+                                                        @endif
+                                                        @if ($vcCanPlay)
+                                                            <a href="{{ route('assignments.downloadRecording', $assignment) }}"
+                                                               class="text-[10px] text-indigo-500 hover:text-indigo-700 underline leading-none">recording</a>
+                                                        @endif
+
+                                                        {{-- Transcript modal --}}
+                                                        @if ($assignment->video_consulting_transcript)
+                                                            <div x-show="transcriptOpen" x-cloak
+                                                                 @keydown.escape.window="transcriptOpen = false"
+                                                                 class="fixed inset-0 z-[70] flex flex-col bg-black/80">
+                                                                <div class="flex items-center justify-between px-4 py-2 bg-gray-900 shrink-0 gap-2 flex-wrap">
+                                                                    <span class="text-sm text-gray-200 font-medium truncate min-w-0">
+                                                                        {{ $first->script_title }} — {{ $initials }} — Call Transcript
+                                                                    </span>
+                                                                    <button @click="transcriptOpen = false" type="button"
+                                                                            class="text-gray-400 hover:text-white text-2xl leading-none px-1">×</button>
+                                                                </div>
+                                                                <div class="flex-1 overflow-auto bg-white p-6">
+                                                                    <pre class="text-sm text-gray-700 whitespace-pre-wrap font-mono max-w-3xl mx-auto">{{ $assignment->video_consulting_transcript }}</pre>
+                                                                </div>
+                                                            </div>
+                                                        @endif
+                                                    </div>
+                                                @else
                                                 <div class="flex items-center gap-1.5" x-data="{ pdfOpen: false, textOpen: false }">
                                                     <span class="text-xs font-medium text-gray-500" title="{{ $initials }}{{ !$pdfId && !$docId && !$assignment->coverageSubmission ? ' — No coverage doc' : '' }}">{{ $initials }}</span>
 
@@ -316,6 +352,7 @@
                                                         </div>
                                                     @endif
                                                 </div>
+                                                @endif
                                             @endforeach
                                         </div>
                                     </td>

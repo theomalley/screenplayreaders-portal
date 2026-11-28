@@ -1,5 +1,10 @@
 <?php
 
+// v1.39 — 2026-11-28 | Add video_consulting_recording_deleted_from_spaces_at (mirrors the
+//                      Whereby one below) — tracks whether an admin has deleted the recording
+//                      from the portal's own Spaces archive. Both deletes are now admin-only,
+//                      not editor — see AssignmentPolicy::deleteWherebyRecording()/
+//                      deleteSpacesRecording().
 // v1.38 — 2026-11-28 | Add video_consulting_recording_deleted_from_whereby_at — tracks whether
 //                      an admin/editor has cleared a call recording off Whereby's own cloud
 //                      storage (the portal's Spaces archive copy is untouched by that action).
@@ -171,6 +176,7 @@ class Assignment extends Model
         'video_consulting_recording_path',
         'video_consulting_last_recording_id',
         'video_consulting_recording_deleted_from_whereby_at',
+        'video_consulting_recording_deleted_from_spaces_at',
         'video_consulting_transcript',
         'video_consulting_transcription_id',
         'video_consulting_customer_email',
@@ -219,6 +225,7 @@ class Assignment extends Model
             'video_consulting_reminder_24h_sent_at' => 'datetime',
             'video_consulting_extended_until'       => 'datetime',
             'video_consulting_recording_deleted_from_whereby_at' => 'datetime',
+            'video_consulting_recording_deleted_from_spaces_at'  => 'datetime',
         ];
     }
 

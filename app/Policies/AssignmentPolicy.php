@@ -1,5 +1,9 @@
 <?php
 
+// v1.12 — 2026-11-28 | deleteWherebyRecording() tightened from canManageAssignments() (admin+
+//                      editor) to isAdmin() only; add deleteSpacesRecording() with the same
+//                      admin-only gate. streamRecording()/downloadRecording() are unchanged —
+//                      editors can still view/download, just not delete, either copy.
 // v1.11 — 2026-11-11 | Add joinVideoConsultingCall() — gates the reader-facing portal call
 //                      page (Phase 7 partial). Deliberately also allows NEEDS_ATTENTION (not
 //                      just ASSIGNED) so a reader flagged mid-dispute can still reach the room
@@ -206,10 +210,16 @@ class AssignmentPolicy
         return $user->canManageAssignments();
     }
 
-    /** Deleting a call recording off Whereby's cloud storage — same reviewer access. */
+    /** Deleting a call recording off Whereby's cloud storage — admin only, not editor. */
     public function deleteWherebyRecording(User $user, Assignment $assignment): bool
     {
-        return $user->canManageAssignments();
+        return $user->isAdmin();
+    }
+
+    /** Deleting a call recording off the portal's own Spaces archive — admin only, not editor. */
+    public function deleteSpacesRecording(User $user, Assignment $assignment): bool
+    {
+        return $user->isAdmin();
     }
 
     /** Reader (or admin/editor) cancelling their own accepted video-consulting booking. */

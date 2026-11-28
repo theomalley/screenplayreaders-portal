@@ -1,5 +1,8 @@
 <?php
 
+// v2.36 — 2026-11-28 | Add deleteSpacesRecording() (admin-only, mirrors deleteWherebyRecording()
+//                      which is now also admin-only — see AssignmentPolicy v1.12). streamRecording()/
+//                      downloadRecording() now 404 once the Spaces copy has been deleted.
 // v2.35 — 2026-11-28 | Add downloadRecording() (presigned Spaces link with a forced
 //                      Content-Disposition, instead of streamRecording()'s inline-only
 //                      in-memory proxy) and deleteWherebyRecording() (DELETE off Whereby's own
@@ -856,7 +859,7 @@ class AssignmentController extends Controller
         $spacesUsage = null;
         if ($user->isAdminOrEditor()
             && $assignment->assignment_type === Assignment::TYPE_VIDEO_CONSULTING
-            && $assignment->video_consulting_recording_path) {
+            && ($assignment->video_consulting_recording_path || $assignment->video_consulting_last_recording_id)) {
             $spacesUsage = app(SpacesStorageService::class)->usageSummary();
         }
 
@@ -1088,6 +1091,7 @@ class AssignmentController extends Controller
     {
         $this->authorize('streamRecording', $assignment);
         abort_unless($assignment->video_consulting_recording_path, 404);
+        abort_if($assignment->video_consulting_recording_deleted_from_spaces_at, 404);
 
         $contents = app(SpacesStorageService::class)->get($assignment->video_consulting_recording_path);
         $ext = pathinfo($assignment->video_consulting_recording_path, PATHINFO_EXTENSION) ?: 'mp4';
@@ -1104,6 +1108,7 @@ class AssignmentController extends Controller
     {
         $this->authorize('streamRecording', $assignment);
         abort_unless($assignment->video_consulting_recording_path, 404);
+        abort_if($assignment->video_consulting_recording_deleted_from_spaces_at, 404);
 
         $filename = FilenameGenerator::videoConsultingRecording($assignment);
         $url = app(SpacesStorageService::class)->temporaryUrl(
@@ -1131,6 +1136,25 @@ class AssignmentController extends Controller
         }
 
         return back()->with('status', 'Recording deleted from Whereby. Your Spaces copy is unaffected.');
+    }
+
+    /**
+     * Deletes the recording from the portal's own Spaces archive. video_consulting_recording_path
+     * is deliberately left in place (a record of what the file was) — streamRecording()/
+     * downloadRecording() instead check video_consulting_recording_deleted_from_spaces_at.
+     * Does not touch Whereby's own copy; see deleteWherebyRecording() for that.
+     */
+    public function deleteSpacesRecording(Assignment $assignment)
+    {
+        $this->authorize('deleteSpacesRecording', $assignment);
+        abort_unless($assignment->video_consulting_recording_path, 404);
+
+        if (! $assignment->video_consulting_recording_deleted_from_spaces_at) {
+            app(SpacesStorageService::class)->delete($assignment->video_consulting_recording_path);
+            $assignment->update(['video_consulting_recording_deleted_from_spaces_at' => now()]);
+        }
+
+        return back()->with('status', 'Recording deleted from Spaces.');
     }
 
     /** Dismiss the "goback ready at HelpScout" notification for all admins/editors. */

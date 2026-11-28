@@ -96,7 +96,8 @@ class QcController extends Controller
 
         $qcSavedReplies = Setting::getSavedReplies();
 
-        $spacesUsage = ($assignment->assignment_type === Assignment::TYPE_VIDEO_CONSULTING && $assignment->video_consulting_recording_path)
+        $spacesUsage = ($assignment->assignment_type === Assignment::TYPE_VIDEO_CONSULTING
+                && ($assignment->video_consulting_recording_path || $assignment->video_consulting_last_recording_id))
             ? app(SpacesStorageService::class)->usageSummary()
             : null;
 

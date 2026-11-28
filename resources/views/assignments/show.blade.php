@@ -318,28 +318,64 @@
         {{-- Video call recording + transcript — the QC editing page (/qc/{id}) stops being
              reachable once an assignment leaves QC/Needs Attention, so this is the only place
              to review a call afterward. --}}
-        @if ($assignment->assignment_type === \App\Models\Assignment::TYPE_VIDEO_CONSULTING && auth()->user()->isAdminOrEditor() && $assignment->video_consulting_recording_path)
+        @if ($assignment->assignment_type === \App\Models\Assignment::TYPE_VIDEO_CONSULTING && auth()->user()->isAdminOrEditor() && ($assignment->video_consulting_recording_path || $assignment->video_consulting_last_recording_id))
+            @php
+                $recordingDeletedFromSpaces = (bool) $assignment->video_consulting_recording_deleted_from_spaces_at;
+                $canPlayRecording = $assignment->video_consulting_recording_path && ! $recordingDeletedFromSpaces;
+            @endphp
             <div class="bg-white rounded-lg shadow mb-6 overflow-hidden">
                 <div class="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
                     <span class="text-sm font-medium text-gray-700">Call Recording</span>
                     <div class="flex items-center gap-3">
-                        <a href="{{ route('assignments.downloadRecording', $assignment) }}"
-                           class="text-xs text-indigo-600 hover:text-indigo-800">Download</a>
-                        @if ($assignment->video_consulting_recording_deleted_from_whereby_at)
-                            <span class="text-xs text-gray-400">Deleted from Whereby {{ $assignment->video_consulting_recording_deleted_from_whereby_at->format('M j, Y') }}</span>
-                        @else
-                            <form method="POST" action="{{ route('assignments.deleteWherebyRecording', $assignment) }}"
-                                  onsubmit="return confirm('Delete this recording from Whereby\'s cloud storage? Your Spaces archive copy (what Download/playback use) is not affected, and this cannot be undone on Whereby\'s side.')">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="text-xs text-red-600 hover:text-red-800">Delete from Whereby</button>
-                            </form>
+                        @if ($canPlayRecording)
+                            <a href="{{ route('assignments.downloadRecording', $assignment) }}"
+                               class="text-xs text-indigo-600 hover:text-indigo-800">Download</a>
+                        @endif
+
+                        @if ($assignment->video_consulting_last_recording_id)
+                            @if ($assignment->video_consulting_recording_deleted_from_whereby_at)
+                                <span class="text-xs text-gray-400">Deleted from Whereby {{ $assignment->video_consulting_recording_deleted_from_whereby_at->format('M j, Y') }}</span>
+                            @else
+                                @can ('deleteWherebyRecording', $assignment)
+                                    <form method="POST" action="{{ route('assignments.deleteWherebyRecording', $assignment) }}"
+                                          onsubmit="return confirm('Delete this recording from Whereby\'s cloud storage? Your Spaces archive copy is not affected, and this cannot be undone on Whereby\'s side.')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="text-xs text-red-600 hover:text-red-800">Delete from Whereby</button>
+                                    </form>
+                                @endcan
+                            @endif
+                        @endif
+
+                        @if ($assignment->video_consulting_recording_path)
+                            @if ($recordingDeletedFromSpaces)
+                                <span class="text-xs text-gray-400">Deleted from Spaces {{ $assignment->video_consulting_recording_deleted_from_spaces_at->format('M j, Y') }}</span>
+                            @else
+                                @can ('deleteSpacesRecording', $assignment)
+                                    <form method="POST" action="{{ route('assignments.deleteSpacesRecording', $assignment) }}"
+                                          onsubmit="return confirm('Delete this recording from Spaces? This is the portal\'s only archive copy — once deleted it cannot be recovered, only (if still present) re-downloaded from Whereby.')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="text-xs text-red-600 hover:text-red-800">Delete from Spaces</button>
+                                    </form>
+                                @endcan
+                            @endif
                         @endif
                     </div>
                 </div>
-                <video controls class="w-full" style="max-height: 70vh;"
-                       src="{{ route('assignments.streamRecording', $assignment) }}">
-                </video>
+                @if ($canPlayRecording)
+                    <video controls class="w-full" style="max-height: 70vh;"
+                           src="{{ route('assignments.streamRecording', $assignment) }}">
+                    </video>
+                @elseif ($recordingDeletedFromSpaces)
+                    <div class="px-5 py-3 text-sm text-amber-700 bg-amber-50">
+                        Recording deleted from Spaces — no copy left to play back here.
+                    </div>
+                @else
+                    <div class="px-5 py-3 text-sm text-amber-700 bg-amber-50">
+                        No recording in Spaces yet — it lands here automatically once Whereby finishes processing it.
+                    </div>
+                @endif
                 @if ($spacesUsage)
                     <div class="px-5 py-3 border-t border-gray-100">
                         <div class="flex items-center justify-between text-xs text-gray-500 mb-1">

@@ -64,4 +64,31 @@ class WherebyServiceTest extends TestCase
                 && $request['validForSeconds'] === 3600;
         });
     }
+
+    public function test_delete_recording_sends_delete_request(): void
+    {
+        Http::fake(['api.whereby.dev/v1/recordings/*' => Http::response('', 204)]);
+
+        (new WherebyService())->deleteRecording('rec-123');
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.whereby.dev/v1/recordings/rec-123'
+            && $request->method() === 'DELETE');
+    }
+
+    public function test_delete_recording_treats_404_as_already_deleted(): void
+    {
+        Http::fake(['api.whereby.dev/v1/recordings/*' => Http::response('', 404)]);
+
+        // Should not throw — a 404 means it's already gone, which is the desired end state.
+        (new WherebyService())->deleteRecording('rec-already-gone');
+        $this->assertTrue(true);
+    }
+
+    public function test_delete_recording_throws_on_other_errors(): void
+    {
+        Http::fake(['api.whereby.dev/v1/recordings/*' => Http::response('', 500)]);
+
+        $this->expectException(\Illuminate\Http\Client\RequestException::class);
+        (new WherebyService())->deleteRecording('rec-123');
+    }
 }
