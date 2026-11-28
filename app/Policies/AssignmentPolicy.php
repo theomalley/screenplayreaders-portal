@@ -206,6 +206,12 @@ class AssignmentPolicy
         return $user->canManageAssignments();
     }
 
+    /** Deleting a call recording off Whereby's cloud storage — same reviewer access. */
+    public function deleteWherebyRecording(User $user, Assignment $assignment): bool
+    {
+        return $user->canManageAssignments();
+    }
+
     /** Reader (or admin/editor) cancelling their own accepted video-consulting booking. */
     public function cancelVideoConsulting(User $user, Assignment $assignment): bool
     {

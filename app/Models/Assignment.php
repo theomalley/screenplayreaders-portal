@@ -1,5 +1,8 @@
 <?php
 
+// v1.38 — 2026-11-28 | Add video_consulting_recording_deleted_from_whereby_at — tracks whether
+//                      an admin/editor has cleared a call recording off Whereby's own cloud
+//                      storage (the portal's Spaces archive copy is untouched by that action).
 // v1.37 — 2026-11-27 | Add video_consulting_extended_until + effectiveVideoConsultingEndAt() —
 //                      backs the reader "Extend +5 min" button on the call page. The hold's own
 //                      slot_end stays the scheduling/payroll source of truth.
@@ -167,6 +170,7 @@ class Assignment extends Model
         'video_consulting_extended_until',
         'video_consulting_recording_path',
         'video_consulting_last_recording_id',
+        'video_consulting_recording_deleted_from_whereby_at',
         'video_consulting_transcript',
         'video_consulting_transcription_id',
         'video_consulting_customer_email',
@@ -214,6 +218,7 @@ class Assignment extends Model
             'upload_link_generated_at'  => 'datetime',
             'video_consulting_reminder_24h_sent_at' => 'datetime',
             'video_consulting_extended_until'       => 'datetime',
+            'video_consulting_recording_deleted_from_whereby_at' => 'datetime',
         ];
     }
 

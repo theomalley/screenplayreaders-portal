@@ -70,6 +70,9 @@ return [
             'use_path_style_endpoint' => false,
             'throw' => true,
             'report' => true,
+            // Spaces itself has no hard cap (overage is simply billed) — this is just the
+            // included allowance on the current plan, used only to render a usage meter.
+            'limit_gb' => env('DO_SPACES_LIMIT_GB', 250),
         ],
 
     ],

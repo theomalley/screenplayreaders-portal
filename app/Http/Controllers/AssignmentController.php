@@ -1,5 +1,9 @@
 <?php
 
+// v2.35 — 2026-11-28 | Add downloadRecording() (presigned Spaces link with a forced
+//                      Content-Disposition, instead of streamRecording()'s inline-only
+//                      in-memory proxy) and deleteWherebyRecording() (DELETE off Whereby's own
+//                      cloud storage via WherebyService — the Spaces archive copy is untouched).
 // v2.34 — 2026-11-22 | BUG FIX: update() (the main edit-form save handler) had no
 //                      DB::transaction()/lockForUpdate(), unlike its sibling
 //                      updateStatus() which received exactly this fix in v2.32 for the
@@ -138,6 +142,7 @@ use App\Services\InvoiceService;
 use App\Services\GoogleDriveService;
 use App\Services\ReaderNotificationService;
 use App\Services\SpacesStorageService;
+use App\Services\WherebyService;
 use App\Services\WooCommerceService;
 use App\Support\FilenameGenerator;
 use App\Support\PayPeriod;
@@ -845,9 +850,19 @@ class AssignmentController extends Controller
 
         $canDownloadScript = $fileId && $user->isReader() && $assignment->assigned_reader_id === $user->id && Permission::check('script.download');
 
+        // Spaces usage meter — only computed when the recording block it sits next to is
+        // actually going to render, since it costs a paginated ListObjectsV2 call over the
+        // whole bucket. Cached across requests; see SpacesStorageService::usageBytes().
+        $spacesUsage = null;
+        if ($user->isAdminOrEditor()
+            && $assignment->assignment_type === Assignment::TYPE_VIDEO_CONSULTING
+            && $assignment->video_consulting_recording_path) {
+            $spacesUsage = app(SpacesStorageService::class)->usageSummary();
+        }
+
         return view('assignments.show', compact(
             'assignment', 'viewLink', 'viewerLabel', 'dlUrl', 'dlLabel',
-            'isMultiReader', 'siblings', 'canDownloadScript'
+            'isMultiReader', 'siblings', 'canDownloadScript', 'spacesUsage'
         ));
     }
 
@@ -1082,6 +1097,40 @@ class AssignmentController extends Controller
             'Cache-Control'   => 'private, no-store',
             'X-Frame-Options' => 'SAMEORIGIN',
         ]);
+    }
+
+    /** Redirects to a short-lived, save-as-able Spaces link — same recording as streamRecording(). */
+    public function downloadRecording(Assignment $assignment)
+    {
+        $this->authorize('streamRecording', $assignment);
+        abort_unless($assignment->video_consulting_recording_path, 404);
+
+        $filename = FilenameGenerator::videoConsultingRecording($assignment);
+        $url = app(SpacesStorageService::class)->temporaryUrl(
+            $assignment->video_consulting_recording_path,
+            now()->addMinutes(5),
+            ['ResponseContentDisposition' => 'attachment; filename="' . addslashes($filename) . '"']
+        );
+
+        return redirect()->away($url);
+    }
+
+    /**
+     * Deletes the recording from Whereby's own cloud storage (frees up their storage quota).
+     * The portal's Spaces archive copy — what streamRecording()/downloadRecording() actually
+     * serve — is untouched; this only clears Whereby's side.
+     */
+    public function deleteWherebyRecording(Assignment $assignment)
+    {
+        $this->authorize('deleteWherebyRecording', $assignment);
+        abort_unless($assignment->video_consulting_last_recording_id, 404);
+
+        if (! $assignment->video_consulting_recording_deleted_from_whereby_at) {
+            app(WherebyService::class)->deleteRecording($assignment->video_consulting_last_recording_id);
+            $assignment->update(['video_consulting_recording_deleted_from_whereby_at' => now()]);
+        }
+
+        return back()->with('status', 'Recording deleted from Whereby. Your Spaces copy is unaffected.');
     }
 
     /** Dismiss the "goback ready at HelpScout" notification for all admins/editors. */

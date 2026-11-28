@@ -1,5 +1,6 @@
 <?php
 
+// v1.2 — 2026-11-28 | Add videoConsultingRecording() for the recording "Download" button.
 // v1.1 — 2026-07-17 | Add coverageDocx() for WD Help Scout draft attachments
 // v1.0 — 2026-05-22 | Structured filename generation for scripts and coverage docs/PDFs
 
@@ -62,6 +63,14 @@ class FilenameGenerator
     public static function coverageDocx(Assignment $assignment, ?string $readerInitials = null): string
     {
         return self::coverageDoc($assignment, $readerInitials) . '.docx';
+    }
+
+    /** Video consulting call recording filename: {base}_call.{ext from the stored Spaces path} */
+    public static function videoConsultingRecording(Assignment $assignment): string
+    {
+        $ext = pathinfo($assignment->video_consulting_recording_path ?? '', PATHINFO_EXTENSION) ?: 'mp4';
+
+        return self::base($assignment) . '_call.' . $ext;
     }
 
     /** Base segment: {prefix}_{YYYYMMDD}_{slug-title}_{writerCode} */

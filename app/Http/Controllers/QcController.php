@@ -34,6 +34,9 @@
 //                     draftNow no longer requires PDF pre-existing; helpscout_draft_sent_at stamped
 //                     on all siblings after successful draft; error messages surfaced to flash.
 // v1.1 — 2026-05-23 | HelpScout draft reply on approval; draftNow escape hatch for early sends
+// v1.15 — 2026-11-28 | show() now passes spacesUsage to qc.show so the recording block there
+//                      can show the same download/delete-from-Whereby/storage-meter controls
+//                      as assignments/show.blade.php.
 // v1.0 — 2026-05-22 | QC tab — list, review, PDF regeneration, approval
 
 namespace App\Http\Controllers;
@@ -44,6 +47,7 @@ use App\Models\Setting;
 use App\Services\CompletionDraftService;
 use App\Services\EditorCommissionService;
 use App\Services\GoogleDocsService;
+use App\Services\SpacesStorageService;
 use App\Support\FilenameGenerator;
 use App\Support\Permission;
 use Illuminate\Support\Facades\DB;
@@ -92,7 +96,11 @@ class QcController extends Controller
 
         $qcSavedReplies = Setting::getSavedReplies();
 
-        return view('qc.show', compact('assignment', 'qcSavedReplies'));
+        $spacesUsage = ($assignment->assignment_type === Assignment::TYPE_VIDEO_CONSULTING && $assignment->video_consulting_recording_path)
+            ? app(SpacesStorageService::class)->usageSummary()
+            : null;
+
+        return view('qc.show', compact('assignment', 'qcSavedReplies', 'spacesUsage'));
     }
 
     public function regeneratePdf(Assignment $assignment)

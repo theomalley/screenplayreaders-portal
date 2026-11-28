@@ -262,13 +262,41 @@
             {{-- Video consulting recording + manual transcript --}}
             @if($assignment->assignment_type === \App\Models\Assignment::TYPE_VIDEO_CONSULTING)
                 <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-                    <div class="px-4 py-2 border-b border-gray-100 bg-gray-50">
+                    <div class="px-4 py-2 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
                         <span class="text-xs font-medium text-gray-500 uppercase tracking-wide">Call Recording</span>
+                        @if($assignment->video_consulting_recording_path)
+                            <div class="flex items-center gap-3">
+                                <a href="{{ route('assignments.downloadRecording', $assignment) }}"
+                                   class="text-xs text-indigo-600 hover:text-indigo-800">Download</a>
+                                @if ($assignment->video_consulting_recording_deleted_from_whereby_at)
+                                    <span class="text-xs text-gray-400">Deleted from Whereby {{ $assignment->video_consulting_recording_deleted_from_whereby_at->format('M j, Y') }}</span>
+                                @else
+                                    <form method="POST" action="{{ route('assignments.deleteWherebyRecording', $assignment) }}"
+                                          onsubmit="return confirm('Delete this recording from Whereby\'s cloud storage? Your Spaces archive copy (what Download/playback use) is not affected, and this cannot be undone on Whereby\'s side.')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="text-xs text-red-600 hover:text-red-800">Delete from Whereby</button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
                     </div>
                     @if($assignment->video_consulting_recording_path)
                         <video controls class="w-full" style="max-height: 70vh;"
                                src="{{ route('assignments.streamRecording', $assignment) }}">
                         </video>
+                        @if ($spacesUsage)
+                            <div class="px-4 py-3 border-t border-gray-100">
+                                <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+                                    <span>Spaces storage used</span>
+                                    <span>{{ $spacesUsage['usedGb'] }} GB of {{ $spacesUsage['limitGb'] }} GB ({{ $spacesUsage['percent'] }}%)</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                                    <div class="h-full {{ $spacesUsage['percent'] >= 90 ? 'bg-red-500' : ($spacesUsage['percent'] >= 75 ? 'bg-amber-500' : 'bg-indigo-500') }}"
+                                         style="width: {{ $spacesUsage['percent'] }}%;"></div>
+                                </div>
+                            </div>
+                        @endif
                     @else
                         <div class="px-4 py-3 text-sm text-amber-700 bg-amber-50">
                             No recording yet — it lands here automatically once Whereby finishes processing it.

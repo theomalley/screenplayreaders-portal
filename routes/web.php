@@ -135,6 +135,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('script-downloads/{scriptDownload}/reset', [\App\Http\Controllers\ScriptDownloadController::class, 'reset'])->name('script-downloads.reset');
     Route::get('assignments/{assignment}/coverage-pdf', [AssignmentController::class, 'streamCoverage'])->name('assignments.streamCoverage');
     Route::get('assignments/{assignment}/recording', [AssignmentController::class, 'streamRecording'])->name('assignments.streamRecording');
+    Route::get('assignments/{assignment}/recording/download', [AssignmentController::class, 'downloadRecording'])->name('assignments.downloadRecording');
+    Route::delete('assignments/{assignment}/recording/whereby', [AssignmentController::class, 'deleteWherebyRecording'])->name('assignments.deleteWherebyRecording');
     Route::post('assignments/{assignment}/script', [AssignmentController::class, 'uploadScript'])->name('assignments.uploadScript');
     Route::post('assignments/{assignment}/remove-pages', [AssignmentController::class, 'removePages'])->name('assignments.removePages');
     Route::post('assignments/{assignment}/script/unlock', [AssignmentController::class, 'unlockScript'])->name('assignments.unlockScript');

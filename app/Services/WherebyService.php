@@ -1,5 +1,10 @@
 <?php
 
+// v1.3 — 2026-11-28 | Add deleteRecording() — DELETE /recordings/{recordingId}, used by the
+//                      admin/editor "Delete from Whereby" control on the assignment page.
+//                      Treats a 404 (already deleted/unknown id) as a no-op rather than an
+//                      error, since Whereby's own bulk-delete endpoint is documented as
+//                      idempotent in the same way.
 // v1.2 — 2026-11-27 | createRoom() takes a $recording flag (default true, unchanged for every
 //                      existing caller) — the new per-reader test room passes false so a solo
 //                      camera/mic check never starts a cloud recording.
@@ -72,5 +77,19 @@ class WherebyService
             'accessLink' => $data['accessLink'],
             'expires'    => $data['expires'],
         ];
+    }
+
+    /** Deletes a recording from Whereby's own cloud storage. Does not touch any local copy. */
+    public function deleteRecording(string $recordingId): void
+    {
+        $response = Http::withToken((string) config('services.whereby.api_key'))
+            ->timeout(30)
+            ->delete(self::BASE_URL . "/recordings/{$recordingId}");
+
+        if ($response->status() === 404) {
+            return;
+        }
+
+        $response->throw();
     }
 }

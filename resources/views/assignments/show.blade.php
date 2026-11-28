@@ -315,8 +315,46 @@
             @endif
         </div>
 
-        {{-- Video call transcript — the QC editing page (/qc/{id}) stops being reachable once an
-             assignment leaves QC/Needs Attention, so this is the only place to see it afterward. --}}
+        {{-- Video call recording + transcript — the QC editing page (/qc/{id}) stops being
+             reachable once an assignment leaves QC/Needs Attention, so this is the only place
+             to review a call afterward. --}}
+        @if ($assignment->assignment_type === \App\Models\Assignment::TYPE_VIDEO_CONSULTING && auth()->user()->isAdminOrEditor() && $assignment->video_consulting_recording_path)
+            <div class="bg-white rounded-lg shadow mb-6 overflow-hidden">
+                <div class="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
+                    <span class="text-sm font-medium text-gray-700">Call Recording</span>
+                    <div class="flex items-center gap-3">
+                        <a href="{{ route('assignments.downloadRecording', $assignment) }}"
+                           class="text-xs text-indigo-600 hover:text-indigo-800">Download</a>
+                        @if ($assignment->video_consulting_recording_deleted_from_whereby_at)
+                            <span class="text-xs text-gray-400">Deleted from Whereby {{ $assignment->video_consulting_recording_deleted_from_whereby_at->format('M j, Y') }}</span>
+                        @else
+                            <form method="POST" action="{{ route('assignments.deleteWherebyRecording', $assignment) }}"
+                                  onsubmit="return confirm('Delete this recording from Whereby\'s cloud storage? Your Spaces archive copy (what Download/playback use) is not affected, and this cannot be undone on Whereby\'s side.')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="text-xs text-red-600 hover:text-red-800">Delete from Whereby</button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+                <video controls class="w-full" style="max-height: 70vh;"
+                       src="{{ route('assignments.streamRecording', $assignment) }}">
+                </video>
+                @if ($spacesUsage)
+                    <div class="px-5 py-3 border-t border-gray-100">
+                        <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+                            <span>Spaces storage used</span>
+                            <span>{{ $spacesUsage['usedGb'] }} GB of {{ $spacesUsage['limitGb'] }} GB ({{ $spacesUsage['percent'] }}%)</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                            <div class="h-full {{ $spacesUsage['percent'] >= 90 ? 'bg-red-500' : ($spacesUsage['percent'] >= 75 ? 'bg-amber-500' : 'bg-indigo-500') }}"
+                                 style="width: {{ $spacesUsage['percent'] }}%;"></div>
+                        </div>
+                    </div>
+                @endif
+            </div>
+        @endif
+
         @if ($assignment->assignment_type === \App\Models\Assignment::TYPE_VIDEO_CONSULTING && auth()->user()->isAdminOrEditor() && $assignment->video_consulting_transcript)
             <div class="bg-white rounded-lg shadow mb-6 overflow-hidden">
                 <div class="px-5 py-3 border-b border-gray-100">
