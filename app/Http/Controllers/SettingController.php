@@ -803,25 +803,6 @@ class SettingController extends Controller
         return back()->with('success', 'Portal profile photo updated.');
     }
 
-    public function uploadAboutPhoto(Request $request): RedirectResponse
-    {
-        $this->authorize('manage-settings-admin-only');
-
-        $request->validate(['about_photo' => 'required|image|max:4096']);
-
-        $path    = $request->file('about_photo')->store('editor-photos', 'public');
-        $profile = auth()->user()->editorProfile;
-
-        if ($profile) {
-            if ($profile->about_photo) \Illuminate\Support\Facades\Storage::disk('public')->delete($profile->about_photo);
-            $profile->update(['about_photo' => $path]);
-        } else {
-            auth()->user()->editorProfile()->create(['about_photo' => $path]);
-        }
-
-        return back()->with('success', 'About page photo updated.');
-    }
-
     public function updatePayPeriod(Request $request): RedirectResponse
     {
         $this->authorize('manage-settings-admin-only');

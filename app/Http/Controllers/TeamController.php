@@ -55,12 +55,10 @@ class TeamController extends Controller
         $pendingApprovals = 0;
         foreach ($readers as $r) {
             if ($r->readerProfile?->bio_pending !== null)                       $pendingApprovals++;
-            if ($r->readerProfile?->about_photo_pending)                        $pendingApprovals++;
             if ($r->readerProfile?->video_consulting_listing_pending !== null)  $pendingApprovals++;
         }
         foreach ($editors as $e) {
             if ($e->editorProfile?->bio_pending !== null)                       $pendingApprovals++;
-            if ($e->editorProfile?->about_photo_pending)                        $pendingApprovals++;
             if ($e->readerProfile?->video_consulting_listing_pending !== null)  $pendingApprovals++;
         }
 

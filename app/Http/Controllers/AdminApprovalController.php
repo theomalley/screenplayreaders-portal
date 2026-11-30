@@ -112,48 +112,6 @@ class AdminApprovalController extends Controller
         return response()->json(['status' => 'rejected']);
     }
 
-    public function approveAboutPhoto(User $user): JsonResponse
-    {
-        $this->authorize('manage-profile-approvals');
-
-        $profile = $this->profile($user);
-
-        if ($profile && $profile->about_photo_pending) {
-            if ($profile->about_photo) {
-                Storage::disk('public')->delete($profile->about_photo);
-            }
-            $profile->update([
-                'about_photo'                => $profile->about_photo_pending,
-                'about_photo_pending'        => null,
-                'about_photo_rejection_note' => null,
-            ]);
-
-            NotificationHistory::log($user->id, 'About photo approved', null, route('profile.edit'));
-        }
-
-        return response()->json(['status' => 'approved']);
-    }
-
-    public function rejectAboutPhoto(Request $request, User $user): JsonResponse
-    {
-        $this->authorize('manage-profile-approvals');
-
-        $data    = $request->validate(['note' => 'nullable|string|max:1000']);
-        $profile = $this->profile($user);
-
-        if ($profile && $profile->about_photo_pending) {
-            Storage::disk('public')->delete($profile->about_photo_pending);
-            $profile->update([
-                'about_photo_pending'        => null,
-                'about_photo_rejection_note' => $data['note'] ?? null,
-            ]);
-
-            NotificationHistory::log($user->id, 'About photo rejected', $data['note'] ?? null, route('profile.edit'));
-        }
-
-        return response()->json(['status' => 'rejected']);
-    }
-
     public function approveVideoConsultingListing(User $user): JsonResponse
     {
         $this->authorize('manage-profile-approvals');

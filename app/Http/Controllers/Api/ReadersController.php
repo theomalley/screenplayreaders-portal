@@ -1,5 +1,7 @@
 <?php
 
+// v1.4 — 2026-11-30 | Remove about_photo_url — about_photo column dropped, Reader Image is
+//                     now a single photo (photo_url only).
 // v1.3 — 2026-11-27 | Drop a reader from the response entirely when they're unavailable AND
 //                     have opted into hide_when_unavailable (admin-set on their profile) —
 //                     instead of just leaving them for the caller to grey out. Affects every
@@ -38,9 +40,8 @@ class ReadersController extends Controller
                 return ! ($unavailable && $profile->hide_when_unavailable);
             })
             ->map(function ($u) {
-                $profile    = $u->readerProfile;
-                $photo      = $profile->photo;
-                $aboutPhoto = $profile->about_photo;
+                $profile = $u->readerProfile;
+                $photo   = $profile->photo;
 
                 return [
                     'id'              => $u->id,
@@ -50,7 +51,6 @@ class ReadersController extends Controller
                     'message'         => $profile->availability_message,
                     'upload_warning'  => $profile->upload_warning,
                     'photo_url'       => $photo ? asset('storage/' . $photo) : null,
-                    'about_photo_url' => $aboutPhoto ? asset('storage/' . $aboutPhoto) : null,
                     'favorite_genres' => $profile->favorite_genres ?? [],
                     'favorite_films'  => $profile->favorite_films ?? [],
                 ];

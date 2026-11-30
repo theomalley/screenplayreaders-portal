@@ -261,11 +261,9 @@ class AssignmentController extends Controller
 
             $pendingApprovals = User::where(function ($q) {
                     $q->whereHas('readerProfile', fn($rq) => $rq
-                        ->whereNotNull('about_photo_pending')
-                        ->orWhereNotNull('bio_pending'))
+                        ->whereNotNull('bio_pending'))
                       ->orWhereHas('editorProfile', fn($eq) => $eq
-                        ->whereNotNull('about_photo_pending')
-                        ->orWhereNotNull('bio_pending'));
+                        ->whereNotNull('bio_pending'));
                 })
                 ->with(['readerProfile', 'editorProfile'])
                 ->get();

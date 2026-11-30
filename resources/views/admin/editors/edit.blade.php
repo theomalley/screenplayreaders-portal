@@ -32,7 +32,6 @@
                     @php
                         $currentPhotoUrl      = $profile?->photo ? asset('storage/' . $profile->photo) : '';
                         $pendingPhotoUrl      = $profile?->photo_pending ? asset('storage/' . $profile->photo_pending) : null;
-                        $pendingAboutPhotoUrl = $profile?->about_photo_pending ? asset('storage/' . $profile->about_photo_pending) : null;
                         $pendingBioContent    = $profile?->bio_pending;
                     @endphp
                     <div x-data="{ previewUrl: '{{ $currentPhotoUrl }}' }">
@@ -60,16 +59,6 @@
                         </div>
                         <x-input-error :messages="$errors->get('photo')" class="mt-1" />
                     </div>
-
-                    @if ($pendingAboutPhotoUrl)
-                        @include('partials.approval-panel', [
-                            'type'        => 'about-photo',
-                            'approveUrl'  => route('admin.approvals.about-photo.approve', $user),
-                            'rejectUrl'   => route('admin.approvals.about-photo.reject', $user),
-                            'preview'     => '<img src="'.e($pendingAboutPhotoUrl).'" class="w-12 h-12 rounded-full object-cover shrink-0" alt="Pending about photo" />',
-                            'label'       => 'Pending about page photo waiting for approval.',
-                        ])
-                    @endif
 
                     {{-- Initials --}}
                     <div>

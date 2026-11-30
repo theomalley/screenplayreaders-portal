@@ -166,7 +166,6 @@ class ReaderProfileController extends Controller
             'max_concurrent_assignments' => ['nullable', 'integer', 'min:0', 'max:20'],
             'paypal_email'               => ['nullable', 'email', 'max:255'],
             'photo'                      => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:8192', 'dimensions:min_width=600,min_height=600'],
-            'about_photo'                => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:8192', 'dimensions:min_width=600,min_height=600'],
             'availability'               => ['required', 'in:available,unavailable'],
             'availability_message'       => ['nullable', 'string', 'max:500'],
             'upload_warning'             => ['nullable', 'string', 'max:1000'],
@@ -198,7 +197,6 @@ class ReaderProfileController extends Controller
             'video_consulting_enabled'    => $data['video_consulting_enabled'],
             'paypal_email'                => $data['paypal_email'] ?? null,
             'photo'                       => $request->hasFile('photo') ? $request->file('photo')->store('reader-photos', 'public') : null,
-            'about_photo'                 => $request->hasFile('about_photo') ? $request->file('about_photo')->store('reader-photos', 'public') : null,
             'availability'                => $data['availability'],
             'availability_message'        => $data['availability_message'] ?? null,
         ]);
@@ -219,7 +217,6 @@ class ReaderProfileController extends Controller
             'user'                      => $user,
             'profile'                   => $profile,
             'isSelf'                    => false,
-            'pendingAboutPhotoUrl'      => $profile?->about_photo_pending ? asset('storage/' . $profile->about_photo_pending) : null,
             'pendingBioContent'         => $profile?->bio_pending,
             'videoConsultingDurations'  => VideoConsultingDuration::active()->orderBy('minutes')->get(),
             'videoConsultingRates'      => ReaderVideoConsultingRate::where('reader_id', $user->id)->pluck('rate', 'duration_id'),
@@ -261,7 +258,6 @@ class ReaderProfileController extends Controller
             'max_concurrent_assignments' => ['nullable', 'integer', 'min:0', 'max:20'],
             'paypal_email'               => ['nullable', 'email', 'max:255'],
             'photo'                      => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:8192', 'dimensions:min_width=600,min_height=600'],
-            'about_photo'                => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:8192', 'dimensions:min_width=600,min_height=600'],
             'email'                      => ['required', 'email', 'max:255', 'unique:users,email,' . $user->id],
             'password'                   => ['nullable', 'confirmed', Password::defaults()],
             'availability'               => ['required', 'in:available,unavailable'],
@@ -294,16 +290,6 @@ class ReaderProfileController extends Controller
             unset($data['photo']);
         }
 
-        if ($request->hasFile('about_photo')) {
-            $profile = $profile ?? $user->readerProfile;
-            if ($profile?->about_photo) {
-                Storage::disk('public')->delete($profile->about_photo);
-            }
-            $data['about_photo'] = $request->file('about_photo')->store('reader-photos', 'public');
-        } else {
-            unset($data['about_photo']);
-        }
-
         $data['bio'] = auth()->user()->isAdmin()
             ? Html::sanitizeBioHtml($data['bio'] ?? null)
             : Html::sanitizeBioPlainText($data['bio'] ?? null);
@@ -313,7 +299,7 @@ class ReaderProfileController extends Controller
 
         // The listing's 3 free-text fields trim-to-null like the self-serve form does; a
         // request that doesn't post them at all (e.g. an older test payload) leaves the
-        // stored value untouched instead of wiping it, same as the photo/about_photo
+        // stored value untouched instead of wiping it, same as the photo
         // file handling above. Submitting any of the three also clears a pending
         // reader-submitted listing — the admin's direct save here is now authoritative.
         $listingTextFields = ['video_consulting_blurb_header', 'video_consulting_blurb', 'video_consulting_note'];
@@ -426,6 +412,25 @@ class ReaderProfileController extends Controller
         $user->readerProfile()->updateOrCreate(['user_id' => $user->id], $data);
 
         return redirect()->route('readers.edit', $user)->with('success', 'Rates updated.');
+    }
+
+    /**
+     * Admin override of a reader's own dashboard-refresh preference, mirroring
+     * ProfileController::updateRefreshInterval() field-for-field but targeting $user instead
+     * of auth()->user().
+     */
+    public function updateRefreshInterval(Request $request, User $user): RedirectResponse
+    {
+        $this->authorize('editReader', User::class);
+        abort_unless($user->isReader(), 404);
+
+        $data = $request->validate([
+            'refresh_interval_seconds' => 'required|integer|min:30|max:3600',
+        ]);
+
+        $user->update(['refresh_interval_seconds' => $data['refresh_interval_seconds']]);
+
+        return redirect()->route('readers.edit', $user)->with('success', 'Dashboard refresh rate updated.');
     }
 
     /**

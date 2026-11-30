@@ -8,6 +8,8 @@
 //                      (video_consulting_fee_override_enabled/_amount/_percent) is respected
 //                      in the price/base_rate this API reports — the theme never recomputes
 //                      the fee itself, it just uses these numbers directly.
+// v1.14 — 2026-11-30 | readers() no longer includes about_photo_url — about_photo column
+//                       dropped, Reader Image is now a single photo (photo_url only).
 // v1.13 — 2026-11-22 | readers()/readerRates()/availableSlots()/createHold() now use
 //                       VideoConsultingAccess::bookableFor() instead of enabledFor() — also
 //                       excludes a reader who's paused themselves via the new self-serve
@@ -131,8 +133,7 @@ class VideoConsultingBookingController extends Controller
                     return null;
                 }
 
-                $photo      = $reader->readerProfile?->photo;
-                $aboutPhoto = $reader->readerProfile?->about_photo;
+                $photo = $reader->readerProfile?->photo;
 
                 return [
                     'id'                      => $reader->id,
@@ -140,7 +141,6 @@ class VideoConsultingBookingController extends Controller
                     'initials'                => $reader->readerProfile?->initials,
                     'reader_request_eligible' => VideoConsultingAccess::eligibleForReaderRequestWaiver($reader),
                     'photo_url'               => $photo ? asset('storage/' . $photo) : null,
-                    'about_photo_url'         => $aboutPhoto ? asset('storage/' . $aboutPhoto) : null,
                     'availability_summary' => $availability->availabilitySummaryFor($reader->id),
                     'min_lead_hours'       => (int) ($reader->readerProfile?->video_consulting_min_lead_hours ?? 0),
                     'favorite_genres'      => $reader->readerProfile?->favorite_genres ?? [],

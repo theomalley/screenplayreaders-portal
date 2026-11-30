@@ -169,7 +169,6 @@ class EditorProfileController extends Controller
             'user'                 => $user,
             'profile'              => $profile,
             'isSelf'               => false,
-            'pendingAboutPhotoUrl' => $profile?->about_photo_pending ? asset('storage/' . $profile->about_photo_pending) : null,
             'pendingBioContent'    => $profile?->bio_pending,
             'videoConsultingOverrideSource'  => $readerProfile,
             'videoConsultingDurations'       => VideoConsultingDuration::active()->orderBy('minutes')->get(),
@@ -334,6 +333,25 @@ class EditorProfileController extends Controller
         );
 
         return redirect()->route('admin.editors.edit', $user)->with('success', 'Rates updated.');
+    }
+
+    /**
+     * Admin override of an editor/admin's own dashboard-refresh preference, mirroring
+     * ProfileController::updateRefreshInterval() field-for-field but targeting $user instead
+     * of auth()->user().
+     */
+    public function updateRefreshInterval(Request $request, User $user): RedirectResponse
+    {
+        $this->authorize('editEditor', User::class);
+        abort_unless($user->isEditor() || $user->isAdmin(), 404);
+
+        $data = $request->validate([
+            'refresh_interval_seconds' => 'required|integer|min:30|max:3600',
+        ]);
+
+        $user->update(['refresh_interval_seconds' => $data['refresh_interval_seconds']]);
+
+        return redirect()->route('admin.editors.edit', $user)->with('success', 'Dashboard refresh rate updated.');
     }
 
     public function saveCommissions(Request $request, User $user)

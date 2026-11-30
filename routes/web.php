@@ -98,7 +98,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/profile/refresh-interval', [ProfileController::class, 'updateRefreshInterval'])->name('profile.refresh-interval');
     Route::patch('/profile/session-timeout', [ProfileController::class, 'updateSessionTimeoutOverride'])->name('profile.session-timeout');
     Route::post('/profile/photo', [ProfileController::class, 'uploadPhoto'])->name('profile.photo');
-    Route::post('/profile/about-photo', [ProfileController::class, 'uploadAboutPhoto'])->name('profile.about-photo');
     Route::patch('/profile/bio', [ProfileController::class, 'updateBio'])->name('profile.bio');
     Route::patch('/profile/favorites', [ProfileController::class, 'updateFavorites'])->name('profile.favorites');
     Route::patch('/profile/custom-message', [ProfileController::class, 'updateCustomMessage'])->name('profile.custom-message');
@@ -182,6 +181,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/readers/{user}/edit', [ReaderProfileController::class, 'edit'])->name('readers.edit');
     Route::patch('/readers/{user}', [ReaderProfileController::class, 'update'])->name('readers.update');
     Route::patch('/readers/{user}/rates', [ReaderProfileController::class, 'updateRates'])->name('readers.updateRates');
+    Route::patch('/readers/{user}/refresh-interval', [ReaderProfileController::class, 'updateRefreshInterval'])->name('readers.updateRefreshInterval');
     Route::patch('/readers/{user}/video-consulting-rates', [ReaderProfileController::class, 'updateVideoConsultingRates'])->name('readers.updateVideoConsultingRates');
     Route::patch('/readers/{user}/video-consulting-availability', [ReaderProfileController::class, 'updateVideoConsultingAvailability'])->name('readers.updateVideoConsultingAvailability');
     Route::post('/readers/{user}/video-consulting-availability/blackouts', [ReaderProfileController::class, 'storeVideoConsultingBlackout'])->name('readers.videoConsultingAvailability.blackouts.store');
@@ -232,7 +232,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
     Route::patch('/settings/pay-period',  [SettingController::class, 'updatePayPeriod'])->name('settings.pay-period');
     Route::post('/settings/portal-photo', [SettingController::class, 'uploadPortalPhoto'])->name('settings.portal-photo');
-    Route::post('/settings/about-photo', [SettingController::class, 'uploadAboutPhoto'])->name('settings.about-photo');
     Route::patch('/settings/order-log-editor', [SettingController::class, 'updateOrderLogEditor'])->name('settings.order-log-editor');
     Route::patch('/settings/default-editor', [SettingController::class, 'updateDefaultEditor'])->name('settings.default-editor');
     Route::patch('/settings/qc-commission-penalty', [SettingController::class, 'updateQcCommissionPenalty'])->name('settings.qc-commission-penalty');
@@ -282,8 +281,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/admin/approvals/bio/{user}/reject',    [AdminApprovalController::class, 'rejectBio'])->name('admin.approvals.bio.reject');
         Route::post('/admin/approvals/photo/{user}/approve',       [AdminApprovalController::class, 'approvePhoto'])->name('admin.approvals.photo.approve');
         Route::post('/admin/approvals/photo/{user}/reject',        [AdminApprovalController::class, 'rejectPhoto'])->name('admin.approvals.photo.reject');
-        Route::post('/admin/approvals/about-photo/{user}/approve', [AdminApprovalController::class, 'approveAboutPhoto'])->name('admin.approvals.about-photo.approve');
-        Route::post('/admin/approvals/about-photo/{user}/reject',  [AdminApprovalController::class, 'rejectAboutPhoto'])->name('admin.approvals.about-photo.reject');
         Route::post('/admin/approvals/video-consulting-listing/{user}/approve', [AdminApprovalController::class, 'approveVideoConsultingListing'])->name('admin.approvals.video-consulting-listing.approve');
         Route::post('/admin/approvals/video-consulting-listing/{user}/reject',  [AdminApprovalController::class, 'rejectVideoConsultingListing'])->name('admin.approvals.video-consulting-listing.reject');
     });
@@ -465,6 +462,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/admin/editors/{user}/edit', [EditorProfileController::class, 'edit'])->name('admin.editors.edit');
     Route::patch('/admin/editors/{user}', [EditorProfileController::class, 'update'])->name('admin.editors.update');
     Route::patch('/admin/editors/{user}/rates', [EditorProfileController::class, 'updateRates'])->name('admin.editors.updateRates');
+    Route::patch('/admin/editors/{user}/refresh-interval', [EditorProfileController::class, 'updateRefreshInterval'])->name('admin.editors.updateRefreshInterval');
     Route::patch('/admin/editors/{user}/commissions', [EditorProfileController::class, 'saveCommissions'])->name('admin.editors.commissions');
     Route::patch('/admin/editors/{user}/video-consulting-rates', [EditorProfileController::class, 'updateVideoConsultingRates'])->name('admin.editors.updateVideoConsultingRates');
     Route::patch('/admin/editors/{user}/video-consulting-availability', [EditorProfileController::class, 'updateVideoConsultingAvailability'])->name('admin.editors.updateVideoConsultingAvailability');

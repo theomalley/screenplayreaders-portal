@@ -96,13 +96,13 @@
                                     </td>
                                 </tr>
                             @endforeach
-                            <tr class="bg-gray-50">
-                                <td class="px-5 py-3 text-gray-500 italic">Book Coverage</td>
-                                <td class="px-5 py-3 text-right text-gray-400 text-xs">Custom per assignment</td>
+                            <tr class="bg-amber-50">
+                                <td class="px-5 py-3 text-amber-900 font-medium">Book Coverage</td>
+                                <td class="px-5 py-3 text-right text-amber-700 text-xs">Custom per assignment</td>
                                 @unless ($isReader)
-                                    <td class="px-5 py-3 text-right text-gray-400 text-xs">Custom quote</td>
+                                    <td class="px-5 py-3 text-right text-amber-700 text-xs">Custom quote</td>
                                 @endunless
-                                <td class="px-5 py-3 text-right text-gray-400 text-xs">
+                                <td class="px-5 py-3 text-right text-amber-700 text-xs">
                                     {{ ($wordCountTotals['book'] ?? 0) > 0 ? number_format($wordCountTotals['book']) : 'No minimum' }}
                                 </td>
                             </tr>
@@ -172,11 +172,11 @@
                                     @endunless
                                 </tr>
                             @endforeach
-                            <tr class="bg-gray-50">
-                                <td class="px-5 py-3 text-gray-500 italic">Oversized (161+ pages)</td>
-                                <td class="px-5 py-3 text-right text-gray-400 text-xs">Custom per assignment</td>
+                            <tr class="bg-amber-50">
+                                <td class="px-5 py-3 text-amber-900 font-medium">Oversized (161+ pages)</td>
+                                <td class="px-5 py-3 text-right text-amber-700 text-xs">Custom per assignment</td>
                                 @unless ($isReader)
-                                    <td class="px-5 py-3 text-right text-gray-400 text-xs">Custom quote</td>
+                                    <td class="px-5 py-3 text-right text-amber-700 text-xs">Custom quote</td>
                                 @endunless
                             </tr>
                         </tbody>
@@ -270,7 +270,6 @@
                         <tbody class="divide-y divide-gray-100">
                             @php
                             $wdModRows = [
-                                'rate_wd_rush'              => 'Rush (24h turnaround)',
                                 'rate_wd_request'           => 'Reader Request',
                                 'rate_wd_oversized_121_160' => 'Oversized (121–160 pages)',
                             ];
@@ -313,11 +312,11 @@
                                     @endunless
                                 </tr>
                             @endforeach
-                            <tr class="bg-gray-50">
-                                <td class="px-5 py-3 text-gray-500 italic">Oversized (161+ pages)</td>
-                                <td class="px-5 py-3 text-right text-gray-400 text-xs">Custom per assignment</td>
+                            <tr class="bg-amber-50">
+                                <td class="px-5 py-3 text-amber-900 font-medium">Oversized (161+ pages)</td>
+                                <td class="px-5 py-3 text-right text-amber-700 text-xs">Custom per assignment</td>
                                 @unless ($isReader)
-                                    <td class="px-5 py-3 text-right text-gray-400 text-xs">Custom quote</td>
+                                    <td class="px-5 py-3 text-right text-amber-700 text-xs">Custom quote</td>
                                 @endunless
                             </tr>
                         </tbody>

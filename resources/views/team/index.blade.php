@@ -171,7 +171,7 @@
                                         $initials   = $profile?->initials ?? strtoupper(substr($editor->name, 0, 2));
                                         $photoUrl   = $profile?->photo ? asset('storage/' . $profile->photo) : null;
                                         $avail      = $profile?->availability ?? 'available';
-                                        $hasPending = $profile?->bio_pending !== null || (bool) $profile?->about_photo_pending
+                                        $hasPending = $profile?->bio_pending !== null
                                             || $editor->readerProfile?->video_consulting_listing_pending !== null;
                                     @endphp
                                     <tr class="hover:bg-gray-50 {{ $canEditEditors ? 'cursor-pointer' : '' }}"
@@ -269,7 +269,7 @@
                                         $initials     = $profile?->initials ?? strtoupper(substr($reader->name, 0, 2));
                                         $photoUrl     = $profile?->photo ? asset('storage/' . $profile->photo) : null;
                                         $avail        = $profile?->availability ?? 'available';
-                                        $hasPending   = $profile?->bio_pending !== null || (bool) $profile?->about_photo_pending
+                                        $hasPending   = $profile?->bio_pending !== null
                                             || $profile?->video_consulting_listing_pending !== null;
                                     @endphp
                                     <tr class="hover:bg-gray-50 {{ $canEditReaders ? 'cursor-pointer' : '' }}"

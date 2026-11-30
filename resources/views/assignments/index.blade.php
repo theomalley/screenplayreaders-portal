@@ -326,7 +326,6 @@
                                     : route('admin.editors.edit', $pa);
                                 $paItems = collect([
                                     $paProfile?->photo_pending       ? 'Reader icon'    : null,
-                                    $paProfile?->about_photo_pending ? 'About photo'    : null,
                                     $paProfile?->bio_pending         ? 'Bio'            : null,
                                 ])->filter()->implode(', ');
                             @endphp
