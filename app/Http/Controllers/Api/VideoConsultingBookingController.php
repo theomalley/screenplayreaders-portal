@@ -133,12 +133,19 @@ class VideoConsultingBookingController extends Controller
                     return null;
                 }
 
-                $photo = $reader->readerProfile?->photo;
+                // photo/initials live on the role's REAL profile (editorProfile for an
+                // admin/editor), not the readerProfile shadow row VideoConsultingAccess::
+                // updateReaderProfileShell() seeds for cross-role video-consulting fields —
+                // that shadow's photo/initials are a one-time snapshot from shell-creation
+                // time and go stale (even pointing at a since-deleted file) the moment the
+                // admin/editor updates their real profile afterward.
+                $photoProfile = $reader->isReader() ? $reader->readerProfile : $reader->editorProfile;
+                $photo = $photoProfile?->photo;
 
                 return [
                     'id'                      => $reader->id,
                     'name'                    => $reader->name,
-                    'initials'                => $reader->readerProfile?->initials,
+                    'initials'                => $photoProfile?->initials,
                     'reader_request_eligible' => VideoConsultingAccess::eligibleForReaderRequestWaiver($reader),
                     'photo_url'               => $photo ? asset('storage/' . $photo) : null,
                     'availability_summary' => $availability->availabilitySummaryFor($reader->id),
