@@ -188,6 +188,7 @@ class Assignment extends Model
         'oversized_fee_included',
         'manual_page_flag',
         'exempt_from_capacity',
+        'request_fee_waived',
         'karen_alert',
         'karen_alert_note',
         'take_me_enabled',
@@ -219,6 +220,7 @@ class Assignment extends Model
             'proofreading'              => 'boolean',
             'oversized_fee_included'    => 'boolean',
             'exempt_from_capacity'      => 'boolean',
+            'request_fee_waived'        => 'boolean',
             'karen_alert'               => 'boolean',
             'take_me_enabled'           => 'boolean',
             'upload_link_generated_at'  => 'datetime',
@@ -341,6 +343,7 @@ class Assignment extends Model
                         (int) $assignment->page_count,
                         0.0,
                         $assignment->requested_reader_id,
+                        (bool) $assignment->request_fee_waived,
                     );
                 }
             }
@@ -532,6 +535,7 @@ class Assignment extends Model
         int $pageCount,
         float $customOversizedFee,
         ?int $requestedReaderId,
+        bool $requestFeeWaived = false,
     ): float {
         $baseMap = [
             'sr' => [
@@ -561,8 +565,12 @@ class Assignment extends Model
             $total += (float) ($vendor === 'sr' ? $rates['rate_sr_rush'] : $rates['rate_wd_rush']);
         }
 
-        // Advanced Script Coverage (deep_dive) includes a free reader request — never add the fee
-        if ($requestedReaderId && $type !== 'deep_dive') {
+        // Advanced Script Coverage (deep_dive) includes a free reader request — never add the
+        // fee. Same for any assignment explicitly flagged request_fee_waived (e.g. a bundled
+        // free Reader Request tied to a Video Consulting booking with the same reader) — the
+        // customer wasn't charged the naming fee, so the reader isn't paid it either; their
+        // normal pay for the rest of the assignment is unaffected.
+        if ($requestedReaderId && $type !== 'deep_dive' && ! $requestFeeWaived) {
             $total += (float) ($vendor === 'sr' ? $rates['rate_sr_request'] : $rates['rate_wd_request']);
         }
 

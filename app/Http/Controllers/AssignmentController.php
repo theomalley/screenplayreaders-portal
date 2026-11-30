@@ -335,6 +335,7 @@ class AssignmentController extends Controller
                 (int) $a->page_count,
                 0.0,
                 $a->requested_reader_id,
+                (bool) $a->request_fee_waived,
             );
         }
 
@@ -618,8 +619,9 @@ class AssignmentController extends Controller
         int $pageCount,
         float $customOversizedFee,
         ?int $requestedReaderId,
+        bool $requestFeeWaived = false,
     ): float {
-        return Assignment::calculatePayRate($rates, $vendor, $type, $rush, $pageCount, $customOversizedFee, $requestedReaderId);
+        return Assignment::calculatePayRate($rates, $vendor, $type, $rush, $pageCount, $customOversizedFee, $requestedReaderId, $requestFeeWaived);
     }
 
     public function removePages(Request $request, Assignment $assignment)

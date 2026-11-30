@@ -68,6 +68,9 @@ class IncomingAssignmentController extends Controller
             'reader_request_1' => 'nullable|string|max:20',
             'reader_request_2' => 'nullable|string|max:20',
             'reader_request_3' => 'nullable|string|max:20',
+            'reader_request_1_fee_waived' => 'nullable|boolean',
+            'reader_request_2_fee_waived' => 'nullable|boolean',
+            'reader_request_3_fee_waived' => 'nullable|boolean',
             'block_initials'   => 'nullable|string|max:255',
             'customer_first_name' => 'nullable|string|max:255',
             'customer_last_name'  => 'nullable|string|max:255',
@@ -97,6 +100,7 @@ class IncomingAssignmentController extends Controller
 
         // Resolve reader request initials → User IDs via readerProfile.initials
         $readerIds = [];
+        $feeWaived = [];
         foreach ($slots as $i => $_) {
             $initials = strtoupper((string) $request->input('reader_request_' . ($i + 1), ''));
             if ($initials && $initials !== 'FIRST_AVAILABLE') {
@@ -105,6 +109,10 @@ class IncomingAssignmentController extends Controller
             } else {
                 $readerIds[$i] = null;
             }
+            // Set when the theme waived this slot's naming fee (same reader also booked for
+            // Video Consulting, or the equivalent bundled-free perk) — the reader is still
+            // paid normally for the rest of the assignment, just not this fee component.
+            $feeWaived[$i] = (bool) $request->boolean('reader_request_' . ($i + 1) . '_fee_waived');
         }
 
         // Resolve block initials ("AB-CD") → User IDs via readerProfile.initials.
@@ -153,7 +161,7 @@ class IncomingAssignmentController extends Controller
                 // default until a reader actually accepts, at which point Assignment's
                 // saving() hook re-prices it against the real assigned reader.
                 $rates   = \App\Models\ReaderProfile::effectiveRateMap($readerIds[$i] ?? null);
-                $payRate = $this->computePayRate($rates, $type, $rush, $pageCount, $readerIds[$i] ?? null);
+                $payRate = $this->computePayRate($rates, $type, $rush, $pageCount, $readerIds[$i] ?? null, $feeWaived[$i] ?? false);
 
                 $assignments[] = Assignment::create([
                     'order_number'        => $data['order_number'],
@@ -167,6 +175,7 @@ class IncomingAssignmentController extends Controller
                     'pay_rate'            => $payRate,
                     'status'              => Assignment::STATUS_INCOMING,
                     'requested_reader_id' => $readerIds[$i] ?? null,
+                    'request_fee_waived'  => $feeWaived[$i] ?? false,
                     'blocked_reader_ids'  => $blockedReaderIds ?: null,
                     'karen_alert'         => (bool) $karenMatch,
                     'karen_alert_note'    => $karenAlertNote,
@@ -223,8 +232,8 @@ class IncomingAssignmentController extends Controller
      * (shared with AssignmentController and the Assignment saving() hook that
      * re-prices an assignment once its actual reader is known).
      */
-    private function computePayRate(array $rates, string $type, bool $rush, int $pageCount, ?int $requestedReaderId): float
+    private function computePayRate(array $rates, string $type, bool $rush, int $pageCount, ?int $requestedReaderId, bool $requestFeeWaived = false): float
     {
-        return Assignment::calculatePayRate($rates, 'sr', $type, $rush, $pageCount, 0.0, $requestedReaderId);
+        return Assignment::calculatePayRate($rates, 'sr', $type, $rush, $pageCount, 0.0, $requestedReaderId, $requestFeeWaived);
     }
 }
