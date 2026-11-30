@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Coverage — {{ $assignment->script_title }}</title>
     @vite(['resources/css/app.css'])
+    @fonts
     <style>
         @media print {
             html, body { display: none !important; }
