@@ -1,5 +1,9 @@
 <?php
 
+// v1.26 — 2026-12-01 | update() now also saves video_consulting_available (moved here from
+//                      updateVideoConsultingAvailability(), which no longer touches it) and
+//                      video_consulting_call_guidelines (added to $listingTextFields, same
+//                      approval-queue treatment as blurb/blurb_header/note).
 // v1.25 — 2026-11-23 | update() now also saves video_consulting_blurb_header/
 //                      video_consulting_blurb/video_consulting_note/video_consulting_call_mode
 //                      to the target's readerProfile shell (VideoConsultingAccess::
@@ -227,10 +231,11 @@ class EditorProfileController extends Controller
             'favorite_genres.*'    => ['nullable', 'string', 'max:60'],
             'favorite_films'       => ['nullable', 'array', 'max:5'],
             'favorite_films.*'     => ['nullable', 'string', 'max:60'],
-            'video_consulting_blurb_header' => ['nullable', 'string', 'max:150', \App\Http\Controllers\ProfileController::wordLimitRule(30)],
-            'video_consulting_blurb'        => ['nullable', 'string', 'max:1000', \App\Http\Controllers\ProfileController::wordLimitRule(70)],
-            'video_consulting_note'         => ['nullable', 'string', 'max:500', \App\Http\Controllers\ProfileController::wordLimitRule(30)],
-            'video_consulting_call_mode'    => ['nullable', 'in:video,audio'],
+            'video_consulting_blurb_header'    => ['nullable', 'string', 'max:150', \App\Http\Controllers\ProfileController::wordLimitRule(30)],
+            'video_consulting_blurb'           => ['nullable', 'string', 'max:1000', \App\Http\Controllers\ProfileController::wordLimitRule(70)],
+            'video_consulting_note'            => ['nullable', 'string', 'max:500', \App\Http\Controllers\ProfileController::wordLimitRule(30)],
+            'video_consulting_call_guidelines' => ['nullable', 'string', 'max:2000', \App\Http\Controllers\ProfileController::wordLimitRule(150)],
+            'video_consulting_call_mode'       => ['nullable', 'in:video,audio'],
         ]);
 
         if ($request->hasFile('photo')) {
@@ -272,7 +277,7 @@ class EditorProfileController extends Controller
             collect($data)->except([
                 'email', 'password', 'password_confirmation', 'favorite_genres', 'favorite_films',
                 'video_consulting_blurb_header', 'video_consulting_blurb', 'video_consulting_note',
-                'video_consulting_call_mode',
+                'video_consulting_call_guidelines', 'video_consulting_call_mode',
             ])->toArray()
         );
 
@@ -282,7 +287,7 @@ class EditorProfileController extends Controller
         // test payload) leaves the stored value untouched instead of wiping it. Submitting
         // any of the three also clears a pending reader-submitted listing — the admin's
         // direct save here is now authoritative.
-        $listingTextFields = ['video_consulting_blurb_header', 'video_consulting_blurb', 'video_consulting_note'];
+        $listingTextFields = ['video_consulting_blurb_header', 'video_consulting_blurb', 'video_consulting_note', 'video_consulting_call_guidelines'];
         $touchedListingText = false;
         $listingShellUpdate = [];
         foreach ($listingTextFields as $field) {
@@ -306,6 +311,7 @@ class EditorProfileController extends Controller
             'favorite_genres' => \App\Models\ReaderProfile::parseFavoritesInput($data['favorite_genres'] ?? []),
             'favorite_films'  => \App\Models\ReaderProfile::parseFavoritesInput($data['favorite_films'] ?? []),
             'video_consulting_reader_request_eligible' => $request->boolean('video_consulting_reader_request_eligible'),
+            'video_consulting_available' => $request->boolean('video_consulting_available'),
         ]);
         if (auth()->user()->isAdmin()) {
             $shellUpdate['video_consulting_enabled'] = VideoConsultingAccess::parseOverrideInput($request->input('video_consulting_enabled'));
@@ -488,7 +494,6 @@ class EditorProfileController extends Controller
 
         VideoConsultingAccess::updateReaderProfileShell($user, [
             'video_consulting_min_lead_hours' => (int) ($data['min_lead_hours'] ?? $leadHoursBounds['min']),
-            'video_consulting_available'      => $request->boolean('video_consulting_available'),
         ]);
 
         foreach (range(0, 6) as $dayOfWeek) {

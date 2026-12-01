@@ -278,12 +278,33 @@
             </div>
             @endif
 
-            {{-- Box 4: Video Consulting Settings --}}
+            {{-- Box 4: Consulting Settings --}}
             @if ($showVideoConsultingSection)
             <div class="p-4 sm:p-6 bg-white shadow sm:rounded-lg">
                 <div class="max-w-xl">
-                    <h2 class="text-lg font-medium text-gray-900 mb-1">Video Consulting Settings</h2>
+                    <h2 class="text-lg font-medium text-gray-900 mb-1">Consulting Settings</h2>
                     <p class="text-sm text-gray-600 mb-6">Opting in, your rate, your listing, and your schedule for paid video consulting calls — separate from your assignment availability above.</p>
+
+                    @php
+                        $vcAvailableSource = $user->isReader() ? $profile : ($videoConsultingOverrideSource ?? null);
+                    @endphp
+                    <div class="pb-6 mb-6 border-b border-gray-100">
+                        <form method="POST" action="{{ route('profile.video-consulting-available') }}" class="flex items-center gap-3">
+                            @csrf
+                            @method('PATCH')
+                            <label class="flex items-center gap-2 text-sm font-medium text-gray-900">
+                                <input type="hidden" name="video_consulting_available" value="0">
+                                <input type="checkbox" name="video_consulting_available" value="1" onchange="this.form.requestSubmit()"
+                                       @checked(old('video_consulting_available', $vcAvailableSource?->video_consulting_available ?? true))
+                                       class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                Enable Video/Audio Consulting
+                            </label>
+                            @if (session('status') === 'video-consulting-available-updated')
+                                <span class="text-sm text-green-600">Saved.</span>
+                            @endif
+                        </form>
+                        <p class="mt-1 text-sm text-gray-500">Turn this off any time to stop being offered to customers right away — your rate, listing, and schedule all stay exactly as set and come right back the moment you turn it on again.</p>
+                    </div>
 
                     @if ($user->isAdminOrEditor())
                     <div class="pb-6 mb-6 border-b border-gray-100">
@@ -322,7 +343,6 @@
                             'blackouts' => $videoConsultingBlackouts ?? collect(),
                             'minLeadHours' => $videoConsultingMinLeadHours ?? 0,
                             'leadHoursBounds' => $videoConsultingLeadHoursBounds ?? \App\Models\Setting::VIDEO_CONSULTING_LEAD_HOURS_DEFAULTS,
-                            'available' => (bool) ($vcAvailabilitySource?->video_consulting_available ?? true),
                             'holidayBlackouts' => $vcAvailabilitySource?->video_consulting_holiday_blackouts,
                             'updateAction' => route('video-consulting-availability.update'),
                             'blackoutStoreAction' => route('video-consulting-availability.blackouts.store'),
@@ -476,10 +496,11 @@
                         $vcListingSource = $user->isReader() ? $profile : ($videoConsultingOverrideSource ?? null);
                         $vcListingPending = $vcListingSource?->video_consulting_listing_pending;
                         $vcListingRejectionNote = $vcListingSource?->video_consulting_listing_rejection_note;
+                        $vcFirstName = $vcListingSource?->first_name ?: explode(' ', trim((string) $user->name))[0];
                     @endphp
                     <div>
                         <h3 class="text-sm font-semibold text-gray-900 mb-1">Listing</h3>
-                        <p class="text-sm text-gray-600 mb-4">A header + blurb customers see on the Script Consulting page, a note customers see on your listing (e.g. when you'll be back), and what kind of calls you're available for. The header/note are capped at 30 words and the blurb at 70 words; changes to any of these go live once an admin approves them.</p>
+                        <p class="text-sm text-gray-600 mb-4">A header + blurb customers see on the Script Consulting page, a note customers see on your listing (e.g. when you'll be back), your call guidelines, and what kind of calls you're available for. The header/note are capped at 30 words, the blurb at 70, and call guidelines at 150; changes to any of these go live once an admin approves them.</p>
                         @if ($vcListingRejectionNote)
                             <div class="mb-3 px-3 py-2 bg-red-50 border border-red-200 rounded text-xs text-red-700">
                                 <p class="font-medium">Listing change rejected by admin:</p>
@@ -506,6 +527,14 @@
                                           class="mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500"
                                           placeholder="Tell customers a bit about yourself and what you bring to a call.">{{ old('video_consulting_blurb', $vcListingSource?->video_consulting_blurb) }}</textarea>
                                 <x-input-error :messages="$errors->get('video_consulting_blurb')" class="mt-1" />
+                            </div>
+                            <div>
+                                <x-input-label for="video_consulting_call_guidelines" :value="$vcFirstName . '\'s Call Guidelines — up to 150 words'" />
+                                <p class="mt-1 text-xs text-gray-500">This sets the rules of the road for your calls — what you will and won't talk about, any technical preferences for the call itself, content preferences, and the etiquette you expect from the customer. Shown on your listing and included in the customer's booking and reminder emails.</p>
+                                <textarea id="video_consulting_call_guidelines" name="video_consulting_call_guidelines" rows="4" maxlength="2000"
+                                          class="mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                          placeholder="e.g. I'm happy to discuss structure, character, and marketability in depth, but I don't give line notes on dialogue. Please have your script open and a notepad ready.">{{ old('video_consulting_call_guidelines', $vcListingSource?->video_consulting_call_guidelines) }}</textarea>
+                                <x-input-error :messages="$errors->get('video_consulting_call_guidelines')" class="mt-1" />
                             </div>
                             <div>
                                 <x-input-label for="video_consulting_note" value="Note (shown even when you have no open times right now) — up to 30 words" />
@@ -856,12 +885,23 @@
                     </div>
                 </div>
 
-                {{-- Box 4: Video Consulting Settings --}}
+                {{-- Box 4: Consulting Settings --}}
                 @if ($user->isReader() || $user->isAdminOrEditor())
                 <div class="p-4 sm:p-6 bg-white shadow sm:rounded-lg">
                     <div class="max-w-xl">
-                        <h2 class="text-lg font-medium text-gray-900 mb-1">Video Consulting Settings <span class="ml-1 align-middle text-[11px] font-medium bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full border border-gray-200">admin only</span></h2>
+                        <h2 class="text-lg font-medium text-gray-900 mb-1">Consulting Settings <span class="ml-1 align-middle text-[11px] font-medium bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full border border-gray-200">admin only</span></h2>
                         <p class="text-sm text-gray-600 mb-6">Enable/disable video consulting, their schedule, whether customers can count them as a requested reader, and their listing.</p>
+
+                        <div class="mb-4">
+                            <label class="flex items-center gap-2 text-sm font-medium text-gray-900">
+                                <input type="hidden" name="video_consulting_available" value="0">
+                                <input type="checkbox" name="video_consulting_available" value="1"
+                                       @checked(old('video_consulting_available', $videoConsultingProfileSource?->video_consulting_available ?? true))
+                                       class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                Enable Video/Audio Consulting
+                            </label>
+                            <p class="mt-1 text-sm text-gray-500">Turning this off stops them being offered to customers right away — their rate, listing, and schedule stay exactly as set and come right back the moment it's turned on again.</p>
+                        </div>
 
                         <div class="pb-6 mb-6 border-b border-gray-100">
                             <h3 class="text-sm font-semibold text-gray-900 mb-1">Video Call Availability</h3>
@@ -870,7 +910,6 @@
                                 'blackouts' => $videoConsultingBlackouts ?? collect(),
                                 'minLeadHours' => $videoConsultingMinLeadHours ?? 0,
                                 'leadHoursBounds' => $videoConsultingLeadHoursBounds ?? \App\Models\Setting::VIDEO_CONSULTING_LEAD_HOURS_DEFAULTS,
-                                'available' => (bool) ($videoConsultingProfileSource?->video_consulting_available ?? true),
                                 'holidayBlackouts' => $videoConsultingProfileSource?->video_consulting_holiday_blackouts,
                                 'updateAction' => $isEditingReader
                                     ? route('readers.updateVideoConsultingAvailability', $user)
@@ -924,6 +963,16 @@
                                           class="mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500">{{ old('video_consulting_blurb', $videoConsultingProfileSource?->video_consulting_blurb) }}</textarea>
                                 <x-input-error :messages="$errors->get('video_consulting_blurb')" class="mt-1" />
                             </div>
+                            @php
+                                $vcAdminFirstName = $videoConsultingProfileSource?->first_name ?: explode(' ', trim((string) $user->name))[0];
+                            @endphp
+                            <div class="mb-3">
+                                <x-input-label for="video_consulting_call_guidelines" :value="$vcAdminFirstName . '\'s Call Guidelines — up to 150 words'" />
+                                <p class="mt-1 text-xs text-gray-500">Rules of the road for their calls — what they will/won't talk about, technical preferences, content preferences, and etiquette they expect from the customer. Shown on the listing and included in the customer's booking and reminder emails.</p>
+                                <textarea id="video_consulting_call_guidelines" name="video_consulting_call_guidelines" rows="4" maxlength="2000"
+                                          class="mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500">{{ old('video_consulting_call_guidelines', $videoConsultingProfileSource?->video_consulting_call_guidelines) }}</textarea>
+                                <x-input-error :messages="$errors->get('video_consulting_call_guidelines')" class="mt-1" />
+                            </div>
                             <div class="mb-3">
                                 <x-input-label for="video_consulting_note" value="Note (shown even with no open times right now) — up to 30 words" />
                                 <textarea id="video_consulting_note" name="video_consulting_note" rows="2" maxlength="500"
@@ -958,8 +1007,9 @@
                                         .(!empty($vcListingPendingAdmin['video_consulting_blurb_header']) ? '<p class="font-medium">'.e($vcListingPendingAdmin['video_consulting_blurb_header']).'</p>' : '')
                                         .(!empty($vcListingPendingAdmin['video_consulting_blurb']) ? '<p>'.e($vcListingPendingAdmin['video_consulting_blurb']).'</p>' : '')
                                         .(!empty($vcListingPendingAdmin['video_consulting_note']) ? '<p class="italic">Note: '.e($vcListingPendingAdmin['video_consulting_note']).'</p>' : '')
+                                        .(!empty($vcListingPendingAdmin['video_consulting_call_guidelines']) ? '<p class="italic">Call Guidelines: '.e($vcListingPendingAdmin['video_consulting_call_guidelines']).'</p>' : '')
                                         .'</div>',
-                                    'label'      => 'Pending listing header/blurb/note waiting for approval:',
+                                    'label'      => 'Pending listing header/blurb/note/call-guidelines waiting for approval:',
                                 ])
                             </div>
                         @endif

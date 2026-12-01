@@ -1,5 +1,8 @@
 <?php
 
+// v1.3 — 2026-12-01 | Add reader_call_guidelines to the MailerSend personalization payload —
+//                      the reader's own rules of the road for the call, so the customer sees
+//                      them before it starts, not just on the sales page.
 // v1.2 — 2026-11-09 | Add customer_first_name/reader_first_name/reader_last_name to the
 //                      MailerSend personalization payload — the template needs to address the
 //                      customer by name and say who they're booked with; neither was being sent.
@@ -63,6 +66,7 @@ class VideoConsultingBookingConfirmedMail extends Mailable implements ShouldQueu
                             'customer_first_name' => $customerFirstName,
                             'reader_first_name' => $readerFirstName,
                             'reader_last_name' => $readerLastName,
+                            'reader_call_guidelines' => $readerProfile?->video_consulting_call_guidelines ?? '',
                         ],
                     ],
                 ],

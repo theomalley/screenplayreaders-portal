@@ -1,5 +1,9 @@
 <?php
 
+// v1.8 — 2026-12-01 | update() no longer writes video_consulting_available — promoted to its
+//                      own one-click control at the top of the Consulting Settings card (see
+//                      ProfileController::updateVideoConsultingAvailable()); saving the weekly
+//                      schedule should never also touch the pause toggle.
 // v1.7 — 2026-11-23 | update() now validates every submitted day BEFORE writing any
 //                      ReaderAvailabilityRule — a start>=end failure on (say) day 4 used to
 //                      still leave days 0-3 permanently persisted since the old code validated
@@ -95,7 +99,6 @@ class VideoConsultingAvailabilityController extends Controller
         if ($reader->readerProfile) {
             $reader->readerProfile->update([
                 'video_consulting_min_lead_hours' => (int) ($data['min_lead_hours'] ?? $leadHoursBounds['min']),
-                'video_consulting_available'      => $request->boolean('video_consulting_available'),
             ]);
         }
 

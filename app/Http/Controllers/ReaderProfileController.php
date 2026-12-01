@@ -1,5 +1,9 @@
 <?php
 
+// v1.30 — 2026-12-01 | update() now also saves video_consulting_available (moved here from
+//                      updateVideoConsultingAvailability(), which no longer touches it) and
+//                      video_consulting_call_guidelines (added to $listingTextFields, same
+//                      approval-queue treatment as blurb/blurb_header/note).
 // v1.29 — 2026-11-27 | update() now also saves hide_when_unavailable for a reader target (new
 //                      reader_profiles column) — lets the admin hide a reader's card entirely
 //                      on the theme's script-coverage form, instead of greying it out, whenever
@@ -274,10 +278,11 @@ class ReaderProfileController extends Controller
             // validation error.
             'tiers'                      => ['nullable', 'array'],
             'tiers.*'                    => ['integer', 'exists:tiers,id'],
-            'video_consulting_blurb_header' => ['nullable', 'string', 'max:150', \App\Http\Controllers\ProfileController::wordLimitRule(30)],
-            'video_consulting_blurb'        => ['nullable', 'string', 'max:1000', \App\Http\Controllers\ProfileController::wordLimitRule(70)],
-            'video_consulting_note'         => ['nullable', 'string', 'max:500', \App\Http\Controllers\ProfileController::wordLimitRule(30)],
-            'video_consulting_call_mode'    => ['nullable', 'in:video,audio'],
+            'video_consulting_blurb_header'    => ['nullable', 'string', 'max:150', \App\Http\Controllers\ProfileController::wordLimitRule(30)],
+            'video_consulting_blurb'           => ['nullable', 'string', 'max:1000', \App\Http\Controllers\ProfileController::wordLimitRule(70)],
+            'video_consulting_note'            => ['nullable', 'string', 'max:500', \App\Http\Controllers\ProfileController::wordLimitRule(30)],
+            'video_consulting_call_guidelines' => ['nullable', 'string', 'max:2000', \App\Http\Controllers\ProfileController::wordLimitRule(150)],
+            'video_consulting_call_mode'       => ['nullable', 'in:video,audio'],
         ]);
 
         if ($request->hasFile('photo')) {
@@ -302,7 +307,7 @@ class ReaderProfileController extends Controller
         // stored value untouched instead of wiping it, same as the photo
         // file handling above. Submitting any of the three also clears a pending
         // reader-submitted listing — the admin's direct save here is now authoritative.
-        $listingTextFields = ['video_consulting_blurb_header', 'video_consulting_blurb', 'video_consulting_note'];
+        $listingTextFields = ['video_consulting_blurb_header', 'video_consulting_blurb', 'video_consulting_note', 'video_consulting_call_guidelines'];
         $touchedListingText = false;
         foreach ($listingTextFields as $field) {
             if ($request->has($field)) {
@@ -369,6 +374,12 @@ class ReaderProfileController extends Controller
             // column here too, same as EditorProfileController::update() already does for an
             // editor/admin target.
             $data['video_consulting_reader_request_eligible'] = $request->boolean('video_consulting_reader_request_eligible');
+
+            // One-click "take calls right now" pause toggle, promoted to the top of the
+            // Consulting Settings card — see ProfileController::updateVideoConsultingAvailable()
+            // for the reader self-serve equivalent. No longer written by
+            // updateVideoConsultingAvailability() below, which now only handles the schedule.
+            $data['video_consulting_available'] = $request->boolean('video_consulting_available');
 
             // Whether this reader's card should be hidden entirely (rather than shown greyed
             // out) on the theme's script-coverage form when their availability is 'unavailable'.
@@ -538,7 +549,6 @@ class ReaderProfileController extends Controller
 
         $user->readerProfile()->updateOrCreate(['user_id' => $user->id], [
             'video_consulting_min_lead_hours' => (int) ($data['min_lead_hours'] ?? $leadHoursBounds['min']),
-            'video_consulting_available'      => $request->boolean('video_consulting_available'),
         ]);
 
         foreach (range(0, 6) as $dayOfWeek) {

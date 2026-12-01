@@ -15,12 +15,6 @@
       $leadHoursBounds — ['min' => int, 'max' => int], admin-configurable (Tools > Settings >
                 Assignments > Video Consulting); defaults to Setting::VIDEO_CONSULTING_LEAD_HOURS_DEFAULTS
                 when omitted.
-      $available — bool, ReaderProfile.video_consulting_available (the reader's own pause
-                toggle, separate from the admin-only video_consulting_enabled override).
-                Defaults to true when omitted. Turning it off only affects whether this person
-                is currently offered to customers (App\Support\VideoConsultingAccess::
-                bookableFor()) — the weekly schedule and blackout dates below are saved and
-                enforced completely independently, so pausing never loses them.
       $holidayBlackouts    — array|null, ReaderProfile.video_consulting_holiday_blackouts (the
                 US federal holiday keys currently blacked out). Null (never saved) defaults to
                 every holiday — see App\Support\FederalHolidays.
@@ -53,7 +47,6 @@
     $minuteOptions = ['00' => ':00', '15' => ':15', '30' => ':30', '45' => ':45'];
 
     $leadHoursBounds = $leadHoursBounds ?? \App\Models\Setting::VIDEO_CONSULTING_LEAD_HOURS_DEFAULTS;
-    $vcAvailable = $available ?? true;
 
     $allHolidayKeys = array_keys(\App\Support\FederalHolidays::HOLIDAYS);
     $vcHolidayBlackouts = $holidayBlackouts ?? $allHolidayKeys;
@@ -96,29 +89,6 @@
             </ul>
         </div>
     @endif
-
-    <div class="pb-3 border-b border-gray-100">
-        <x-input-label value="Video Call Status" />
-        <div class="mt-2 flex gap-6">
-            <label class="flex items-center gap-2 cursor-pointer">
-                <input type="radio" name="video_consulting_available" value="1"{!! $scheduleFormAttr !!}
-                       {{ old('video_consulting_available', $vcAvailable ? '1' : '0') === '1' ? 'checked' : '' }}
-                       class="text-green-600 focus:ring-green-500" />
-                <span class="text-sm font-medium text-green-700">Available</span>
-            </label>
-            <label class="flex items-center gap-2 cursor-pointer">
-                <input type="radio" name="video_consulting_available" value="0"{!! $scheduleFormAttr !!}
-                       {{ old('video_consulting_available', $vcAvailable ? '1' : '0') === '0' ? 'checked' : '' }}
-                       class="text-red-600 focus:ring-red-500" />
-                <span class="text-sm font-medium text-red-700">Unavailable</span>
-            </label>
-        </div>
-        <p class="mt-1 text-sm text-gray-500">
-            Turn this off to stop being offered to customers right away — your schedule and
-            blackout dates below stay exactly as set and come right back the moment you
-            turn this on again.
-        </p>
-    </div>
 
     <p class="text-sm text-gray-500">Weekly recurring hours available for video consulting calls.</p>
 

@@ -156,6 +156,7 @@ class VideoConsultingBookingController extends Controller
                     'call_mode'            => $reader->readerProfile?->video_consulting_call_mode ?? 'video',
                     'blurb_header'         => $reader->readerProfile?->video_consulting_blurb_header,
                     'blurb'                => $reader->readerProfile?->video_consulting_blurb,
+                    'call_guidelines'      => $reader->readerProfile?->video_consulting_call_guidelines,
                     'durations'            => $durations,
                 ];
             })

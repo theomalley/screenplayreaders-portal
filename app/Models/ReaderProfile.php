@@ -87,6 +87,10 @@
 // v1.3 — 2026-05-24 | isAtCapacity() respects global capacity_override setting.
 // v1.2 — 2026-05-24 | Add upload_warning field (customer-facing per-reader message on upload form)
 // v1.1 — 2026-05-24 | Add availability + availability_message fields
+// v1.33 — 2026-12-01 | Add video_consulting_call_guidelines — reader-authored rules of the
+//                      road for their consulting calls, shown on the Script Consulting page and
+//                      in the booking/reminder emails. Goes through the same
+//                      video_consulting_listing_pending approval queue as blurb/blurb_header/note.
 // v1.32 — 2026-11-27 | Add test_room_url/test_room_name/test_room_expires_at — a persistent
 //                      Whereby camera/mic test room, separate from the per-booking Whereby
 //                      rooms stored on Assignment. See VideoConsultingCallService::
@@ -140,6 +144,7 @@ class ReaderProfile extends Model
         'video_consulting_call_mode',
         'video_consulting_blurb_header',
         'video_consulting_blurb',
+        'video_consulting_call_guidelines',
         'video_consulting_listing_pending',
         'video_consulting_listing_rejection_note',
         'test_room_url',

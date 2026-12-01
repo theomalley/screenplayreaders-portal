@@ -1,5 +1,10 @@
 <?php
 
+// v1.14 — 2026-12-01 | Add updateVideoConsultingAvailable() — the one-click "take calls right
+//                      now" pause toggle (ReaderProfile.video_consulting_available), promoted
+//                      out of the weekly-availability form onto its own instant save. Also add
+//                      video_consulting_call_guidelines to updateVideoConsultingListing() — same
+//                      shape/approval queue as blurb/blurb_header/note.
 // v1.13 — 2026-11-28 | FIX: testRoom() now renders the room embedded on a portal page
 //                      (video-consulting.test-room) instead of Redirect::away() sending the
 //                      user off to the raw screenplayreaders.whereby.com URL in a new tab —
@@ -245,6 +250,26 @@ class ProfileController extends Controller
     }
 
     /**
+     * Reader/admin/editor self-serve: the one-click "am I taking calls right now" pause toggle
+     * (ReaderProfile.video_consulting_available), promoted out of the weekly-availability form
+     * into its own instant save so it's unambiguous and doesn't require touching the schedule to
+     * flip. Distinct from the admin-only video_consulting_enabled override — this never hides
+     * the section itself (VideoConsultingAccess::enabledFor() doesn't read this field), so a
+     * reader can always find their way back to turn it on again.
+     */
+    public function updateVideoConsultingAvailable(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->isReader() || $user->isAdminOrEditor(), 403);
+
+        VideoConsultingAccess::updateReaderProfileShell($user, [
+            'video_consulting_available' => $request->boolean('video_consulting_available'),
+        ]);
+
+        return Redirect::route('profile.edit')->with('status', 'video-consulting-available-updated');
+    }
+
+    /**
      * Renders this reader/admin/editor's always-available Whereby test room (lazily created or
      * renewed on first/next use) embedded on a portal page, so they can check their camera/mic
      * without a real booking or leaving the site. Same role gate as the rest of the Video
@@ -271,8 +296,8 @@ class ProfileController extends Controller
      * gates whether this card is shown at all, same as the Rate/Availability cards), and the
      * listing header + blurb shown on the Script Consulting page in place of their bio.
      *
-     * The three free-text fields (header/blurb/note) go through the same admin-approval gate
-     * as bio/photo — a non-admin's submission is held in
+     * The four free-text fields (header/blurb/note/call_guidelines) go through the same
+     * admin-approval gate as bio/photo — a non-admin's submission is held in
      * video_consulting_listing_pending (reviewed as one bundle, since they're all submitted
      * from this same form) until an admin approves/rejects it via AdminApprovalController; an
      * admin's own submission goes live immediately, same as updateBio(). call_mode isn't
@@ -284,31 +309,35 @@ class ProfileController extends Controller
         abort_unless($user->isReader() || $user->isAdminOrEditor(), 403);
 
         $data = $request->validate([
-            'video_consulting_note'         => ['nullable', 'string', 'max:500', self::wordLimitRule(30)],
-            'video_consulting_call_mode'    => ['required', 'in:video,audio'],
-            'video_consulting_blurb_header' => ['nullable', 'string', 'max:150', self::wordLimitRule(30)],
-            'video_consulting_blurb'        => ['nullable', 'string', 'max:1000', self::wordLimitRule(70)],
+            'video_consulting_note'              => ['nullable', 'string', 'max:500', self::wordLimitRule(30)],
+            'video_consulting_call_mode'         => ['required', 'in:video,audio'],
+            'video_consulting_blurb_header'      => ['nullable', 'string', 'max:150', self::wordLimitRule(30)],
+            'video_consulting_blurb'             => ['nullable', 'string', 'max:1000', self::wordLimitRule(70)],
+            'video_consulting_call_guidelines'   => ['nullable', 'string', 'max:2000', self::wordLimitRule(150)],
         ]);
 
         $note        = trim((string) ($data['video_consulting_note'] ?? '')) ?: null;
         $blurbHeader = trim((string) ($data['video_consulting_blurb_header'] ?? '')) ?: null;
         $blurb       = trim((string) ($data['video_consulting_blurb'] ?? '')) ?: null;
+        $guidelines  = trim((string) ($data['video_consulting_call_guidelines'] ?? '')) ?: null;
 
         if ($user->isAdmin()) {
             $payload = [
-                'video_consulting_call_mode'    => $data['video_consulting_call_mode'],
-                'video_consulting_note'         => $note,
-                'video_consulting_blurb_header' => $blurbHeader,
-                'video_consulting_blurb'        => $blurb,
+                'video_consulting_call_mode'       => $data['video_consulting_call_mode'],
+                'video_consulting_note'            => $note,
+                'video_consulting_blurb_header'    => $blurbHeader,
+                'video_consulting_blurb'           => $blurb,
+                'video_consulting_call_guidelines' => $guidelines,
             ];
             $status = 'video-consulting-listing-updated';
         } else {
             $payload = [
                 'video_consulting_call_mode'               => $data['video_consulting_call_mode'],
                 'video_consulting_listing_pending'         => [
-                    'video_consulting_note'         => $note,
-                    'video_consulting_blurb_header' => $blurbHeader,
-                    'video_consulting_blurb'        => $blurb,
+                    'video_consulting_note'            => $note,
+                    'video_consulting_blurb_header'    => $blurbHeader,
+                    'video_consulting_blurb'           => $blurb,
+                    'video_consulting_call_guidelines' => $guidelines,
                 ],
                 'video_consulting_listing_rejection_note'  => null,
             ];

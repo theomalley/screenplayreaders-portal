@@ -1,5 +1,9 @@
 <?php
 
+// v1.2 — 2026-12-01 | Add reader_call_guidelines to the MailerSend personalization payload —
+//                      the reader's own rules of the road for the call, resolved from
+//                      Assignment.requestedReader->readerProfile the same way
+//                      VideoConsultingBookingConfirmedMail does.
 // v1.1 — 2026-11-11 | Added customer_first_name (derived from Assignment.writer_name) for a
 //                      "{{customer_first_name}}" greeting.
 // v1.0 — 2026-11-11 | Video consulting Phase 7 (partial) — 24h pre-call reminder to the
@@ -34,6 +38,8 @@ class VideoConsultingCallReminderMail extends Mailable implements ShouldQueue
         $templateId = config('services.mailersend.video_consulting_reminder_customer_24h_template_id');
 
         if ($templateId) {
+            $readerProfile = $this->assignment->requestedReader?->readerProfile;
+
             $this->mailersend(
                 template_id: $templateId,
                 personalization: [
@@ -46,6 +52,7 @@ class VideoConsultingCallReminderMail extends Mailable implements ShouldQueue
                             'order_number' => $this->assignment->order_number,
                             'slot_time' => $this->assignment->videoConsultingHold?->slot_start?->format('l, F j, Y \a\t g:i A T'),
                             'call_url' => route('video-consulting-call.public', $this->assignment->video_consulting_call_token),
+                            'reader_call_guidelines' => $readerProfile?->video_consulting_call_guidelines ?? '',
                         ],
                     ],
                 ],
