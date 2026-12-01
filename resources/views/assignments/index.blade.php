@@ -327,6 +327,7 @@
                                 $paItems = collect([
                                     $paProfile?->photo_pending       ? 'Reader icon'    : null,
                                     $paProfile?->bio_pending         ? 'Bio'            : null,
+                                    $pa->readerProfile?->video_consulting_listing_pending !== null ? 'Consulting listing' : null,
                                 ])->filter()->implode(', ');
                             @endphp
                             <a href="{{ $paEditUrl }}" class="flex items-center gap-3 px-4 py-3 border border-indigo-200 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors">

@@ -1,5 +1,11 @@
 <?php
 
+// v2.37 — 2026-12-01 | BUG FIX: index()'s $pendingApprovals query (the "Profile Approvals
+//                      Needed" panel) only checked bio_pending — a user with only a pending
+//                      photo or video-consulting-listing change never appeared. Now also checks
+//                      photo_pending (reader/editor) and video_consulting_listing_pending
+//                      (reader, including the editor shell row). See the matching $paItems fix
+//                      in resources/views/assignments/index.blade.php.
 // v2.36 — 2026-11-28 | Add deleteSpacesRecording() (admin-only, mirrors deleteWherebyRecording()
 //                      which is now also admin-only — see AssignmentPolicy v1.12). streamRecording()/
 //                      downloadRecording() now 404 once the Spaces copy has been deleted.
@@ -261,9 +267,12 @@ class AssignmentController extends Controller
 
             $pendingApprovals = User::where(function ($q) {
                     $q->whereHas('readerProfile', fn($rq) => $rq
-                        ->whereNotNull('bio_pending'))
+                        ->whereNotNull('bio_pending')
+                        ->orWhereNotNull('photo_pending')
+                        ->orWhereNotNull('video_consulting_listing_pending'))
                       ->orWhereHas('editorProfile', fn($eq) => $eq
-                        ->whereNotNull('bio_pending'));
+                        ->whereNotNull('bio_pending')
+                        ->orWhereNotNull('photo_pending'));
                 })
                 ->with(['readerProfile', 'editorProfile'])
                 ->get();

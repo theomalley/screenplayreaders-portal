@@ -1,5 +1,10 @@
 <?php
 
+// v1.6 — 2026-12-01 | pendingApprovals count now also includes photo_pending (reader and
+//                      editor) — previously only counted bio_pending and
+//                      video_consulting_listing_pending, so a user with only a pending photo
+//                      change never bumped the count. See resources/views/team/index.blade.php's
+//                      matching $hasPending fix.
 // v1.5 — 2026-11-23 | pendingApprovals count + $hasPending badges now also include a pending
 //                      video_consulting_listing submission (lives on readerProfile regardless
 //                      of role — editors query now also eager-loads readerProfile for this).
@@ -55,10 +60,12 @@ class TeamController extends Controller
         $pendingApprovals = 0;
         foreach ($readers as $r) {
             if ($r->readerProfile?->bio_pending !== null)                       $pendingApprovals++;
+            if ($r->readerProfile?->photo_pending !== null)                     $pendingApprovals++;
             if ($r->readerProfile?->video_consulting_listing_pending !== null)  $pendingApprovals++;
         }
         foreach ($editors as $e) {
             if ($e->editorProfile?->bio_pending !== null)                       $pendingApprovals++;
+            if ($e->editorProfile?->photo_pending !== null)                     $pendingApprovals++;
             if ($e->readerProfile?->video_consulting_listing_pending !== null)  $pendingApprovals++;
         }
 

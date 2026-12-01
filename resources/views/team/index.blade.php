@@ -172,6 +172,7 @@
                                         $photoUrl   = $profile?->photo ? asset('storage/' . $profile->photo) : null;
                                         $avail      = $profile?->availability ?? 'available';
                                         $hasPending = $profile?->bio_pending !== null
+                                            || $profile?->photo_pending !== null
                                             || $editor->readerProfile?->video_consulting_listing_pending !== null;
                                     @endphp
                                     <tr class="hover:bg-gray-50 {{ $canEditEditors ? 'cursor-pointer' : '' }}"
@@ -270,6 +271,7 @@
                                         $photoUrl     = $profile?->photo ? asset('storage/' . $profile->photo) : null;
                                         $avail        = $profile?->availability ?? 'available';
                                         $hasPending   = $profile?->bio_pending !== null
+                                            || $profile?->photo_pending !== null
                                             || $profile?->video_consulting_listing_pending !== null;
                                     @endphp
                                     <tr class="hover:bg-gray-50 {{ $canEditReaders ? 'cursor-pointer' : '' }}"
