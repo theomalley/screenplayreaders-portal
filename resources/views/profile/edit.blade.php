@@ -281,21 +281,21 @@
             {{-- Box 4: Consulting Settings --}}
             @if ($showVideoConsultingSection)
             <div class="p-4 sm:p-6 bg-white shadow sm:rounded-lg">
-                <div class="max-w-xl">
+                @php
+                    $vcAvailableSource = $user->isReader() ? $profile : ($videoConsultingOverrideSource ?? null);
+                    $vcEnabledInitial = old('video_consulting_available', $vcAvailableSource?->video_consulting_available ?? true);
+                @endphp
+                <div class="max-w-xl" x-data="{ vcEnabled: {{ $vcEnabledInitial ? 'true' : 'false' }} }">
                     <h2 class="text-lg font-medium text-gray-900 mb-1">Consulting Settings</h2>
                     <p class="text-sm text-gray-600 mb-6">Opting in, your rate, your listing, and your schedule for paid video consulting calls — separate from your assignment availability above.</p>
 
-                    @php
-                        $vcAvailableSource = $user->isReader() ? $profile : ($videoConsultingOverrideSource ?? null);
-                    @endphp
                     <div class="pb-6 mb-6 border-b border-gray-100">
                         <form method="POST" action="{{ route('profile.video-consulting-available') }}" class="flex items-center gap-3">
                             @csrf
                             @method('PATCH')
                             <label class="flex items-center gap-2 text-sm font-medium text-gray-900">
                                 <input type="hidden" name="video_consulting_available" value="0">
-                                <input type="checkbox" name="video_consulting_available" value="1" onchange="this.form.requestSubmit()"
-                                       @checked(old('video_consulting_available', $vcAvailableSource?->video_consulting_available ?? true))
+                                <input type="checkbox" name="video_consulting_available" value="1" x-model="vcEnabled" onchange="this.form.requestSubmit()"
                                        class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                                 Enable Video/Audio Consulting
                             </label>
@@ -305,6 +305,8 @@
                         </form>
                         <p class="mt-1 text-sm text-gray-500">Turn this off any time to stop being offered to customers right away — your rate, listing, and schedule all stay exactly as set and come right back the moment you turn it on again.</p>
                     </div>
+
+                    <div x-show="vcEnabled" x-cloak>
 
                     @if ($user->isAdminOrEditor())
                     <div class="pb-6 mb-6 border-b border-gray-100">
@@ -563,6 +565,8 @@
                         </form>
                     </div>
                     @endif
+
+                    </div>
                 </div>
             </div>
             @endif
@@ -888,20 +892,24 @@
                 {{-- Box 4: Consulting Settings --}}
                 @if ($user->isReader() || $user->isAdminOrEditor())
                 <div class="p-4 sm:p-6 bg-white shadow sm:rounded-lg">
-                    <div class="max-w-xl">
+                    @php
+                        $vcAdminEnabledInitial = old('video_consulting_available', $videoConsultingProfileSource?->video_consulting_available ?? true);
+                    @endphp
+                    <div class="max-w-xl" x-data="{ vcEnabled: {{ $vcAdminEnabledInitial ? 'true' : 'false' }} }">
                         <h2 class="text-lg font-medium text-gray-900 mb-1">Consulting Settings <span class="ml-1 align-middle text-[11px] font-medium bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full border border-gray-200">admin only</span></h2>
                         <p class="text-sm text-gray-600 mb-6">Enable/disable video consulting, their schedule, whether customers can count them as a requested reader, and their listing.</p>
 
                         <div class="mb-4">
                             <label class="flex items-center gap-2 text-sm font-medium text-gray-900">
                                 <input type="hidden" name="video_consulting_available" value="0">
-                                <input type="checkbox" name="video_consulting_available" value="1"
-                                       @checked(old('video_consulting_available', $videoConsultingProfileSource?->video_consulting_available ?? true))
+                                <input type="checkbox" name="video_consulting_available" value="1" x-model="vcEnabled"
                                        class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                                 Enable Video/Audio Consulting
                             </label>
                             <p class="mt-1 text-sm text-gray-500">Turning this off stops them being offered to customers right away — their rate, listing, and schedule stay exactly as set and come right back the moment it's turned on again.</p>
                         </div>
+
+                        <div x-show="vcEnabled" x-cloak>
 
                         <div class="pb-6 mb-6 border-b border-gray-100">
                             <h3 class="text-sm font-semibold text-gray-900 mb-1">Video Call Availability</h3>
@@ -1013,6 +1021,8 @@
                                 ])
                             </div>
                         @endif
+
+                        </div>
                     </div>
                 </div>
                 @endif
