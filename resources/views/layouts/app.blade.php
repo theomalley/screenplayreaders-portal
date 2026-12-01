@@ -336,6 +336,106 @@ body { background-color: {{ $pt['body_bg'] }} !important; }
             @endif
             @endif
 
+            @if(auth()->check() && auth()->user()->can('manage-profile-approvals'))
+            @php
+                // Sitewide "pending approval" banner — every bio/photo/video-consulting-listing
+                // change submitted by a reader/editor stays listed here, on every page, until an
+                // admin approves or rejects it (reusing partials.approval-panel, the same
+                // amber approve/reject widget already used on the per-user edit pages — see
+                // profile/edit.blade.php, readers/edit.blade.php, admin/editors/edit.blade.php).
+                // Not DB-backed like Announcement/AnnouncementRead — this is a live query over
+                // the *_pending columns themselves, so it disappears the instant the underlying
+                // change is approved/rejected rather than needing a separate dismiss action.
+                $_pendingApprovalUsers = \App\Models\User::query()
+                    ->where(function ($q) {
+                        $q->whereHas('readerProfile', fn ($rq) => $rq->whereNotNull('bio_pending')
+                                ->orWhereNotNull('photo_pending')
+                                ->orWhereNotNull('video_consulting_listing_pending'))
+                          ->orWhereHas('editorProfile', fn ($eq) => $eq->whereNotNull('bio_pending')
+                                ->orWhereNotNull('photo_pending'));
+                    })
+                    ->with(['readerProfile', 'editorProfile'])
+                    ->get();
+
+                $_pendingApprovalItems = collect();
+                foreach ($_pendingApprovalUsers as $_pu) {
+                    $_rp = $_pu->readerProfile;
+                    $_ep = $_pu->editorProfile;
+
+                    if ($_rp?->bio_pending !== null) {
+                        $_pendingApprovalItems->push([
+                            'user'       => $_pu,
+                            'label'      => $_pu->name . ' — Bio change awaiting approval',
+                            'approveUrl' => route('admin.approvals.bio.approve', $_pu),
+                            'rejectUrl'  => route('admin.approvals.bio.reject', $_pu),
+                            'preview'    => '<p class="whitespace-pre-line">' . e($_rp->bio_pending) . '</p>',
+                        ]);
+                    }
+                    if ($_rp?->photo_pending !== null) {
+                        $_pendingApprovalItems->push([
+                            'user'       => $_pu,
+                            'label'      => $_pu->name . ' — Reader icon change awaiting approval',
+                            'approveUrl' => route('admin.approvals.photo.approve', $_pu),
+                            'rejectUrl'  => route('admin.approvals.photo.reject', $_pu),
+                            'preview'    => '<img src="' . e(asset('storage/' . $_rp->photo_pending)) . '" class="h-16 w-16 rounded-full object-cover" />',
+                        ]);
+                    }
+                    if ($_rp?->video_consulting_listing_pending !== null) {
+                        $_vcp = $_rp->video_consulting_listing_pending;
+                        $_pendingApprovalItems->push([
+                            'user'       => $_pu,
+                            'label'      => $_pu->name . ' — Consulting listing change awaiting approval',
+                            'approveUrl' => route('admin.approvals.video-consulting-listing.approve', $_pu),
+                            'rejectUrl'  => route('admin.approvals.video-consulting-listing.reject', $_pu),
+                            'preview'    => '<div class="space-y-1">'
+                                . (!empty($_vcp['video_consulting_blurb_header']) ? '<p class="font-medium">' . e($_vcp['video_consulting_blurb_header']) . '</p>' : '')
+                                . (!empty($_vcp['video_consulting_blurb']) ? '<p>' . e($_vcp['video_consulting_blurb']) . '</p>' : '')
+                                . (!empty($_vcp['video_consulting_note']) ? '<p class="italic">Note: ' . e($_vcp['video_consulting_note']) . '</p>' : '')
+                                . (!empty($_vcp['video_consulting_call_guidelines']) ? '<p class="italic">Call Guidelines: ' . e($_vcp['video_consulting_call_guidelines']) . '</p>' : '')
+                                . '</div>',
+                        ]);
+                    }
+                    if ($_ep?->bio_pending !== null) {
+                        $_pendingApprovalItems->push([
+                            'user'       => $_pu,
+                            'label'      => $_pu->name . ' — Bio change awaiting approval',
+                            'approveUrl' => route('admin.approvals.bio.approve', $_pu),
+                            'rejectUrl'  => route('admin.approvals.bio.reject', $_pu),
+                            'preview'    => '<p class="whitespace-pre-line">' . e($_ep->bio_pending) . '</p>',
+                        ]);
+                    }
+                    if ($_ep?->photo_pending !== null) {
+                        $_pendingApprovalItems->push([
+                            'user'       => $_pu,
+                            'label'      => $_pu->name . ' — Reader icon change awaiting approval',
+                            'approveUrl' => route('admin.approvals.photo.approve', $_pu),
+                            'rejectUrl'  => route('admin.approvals.photo.reject', $_pu),
+                            'preview'    => '<img src="' . e(asset('storage/' . $_ep->photo_pending)) . '" class="h-16 w-16 rounded-full object-cover" />',
+                        ]);
+                    }
+                }
+            @endphp
+            @if($_pendingApprovalItems->isNotEmpty())
+            <div class="border-b border-amber-200 bg-amber-50">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5">
+                    <p class="text-xs font-semibold text-amber-800 uppercase tracking-wide mb-2">
+                        {{ $_pendingApprovalItems->count() }} pending approval{{ $_pendingApprovalItems->count() === 1 ? '' : 's' }}
+                    </p>
+                    <div class="space-y-2">
+                        @foreach($_pendingApprovalItems as $_item)
+                            @include('partials.approval-panel', [
+                                'label'      => $_item['label'],
+                                'preview'    => $_item['preview'],
+                                'approveUrl' => $_item['approveUrl'],
+                                'rejectUrl'  => $_item['rejectUrl'],
+                            ])
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+            @endif
+            @endif
+
             @if (isset($header))
                 <header class="bg-white shadow">
                     <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
