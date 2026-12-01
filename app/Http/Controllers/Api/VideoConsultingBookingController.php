@@ -1,5 +1,9 @@
 <?php
 
+// v1.16 — 2026-12-01 | Add status() — the plain sitewide video_consulting_enabled flag, so the
+//                      theme's Script Consulting sales page can show a maintenance message
+//                      instead of the reader grid when it's off, even though readers() itself
+//                      still returns any reader with an explicit per-reader "enabled" override.
 // v1.15 — 2026-11-23 | readers() now also includes blurb_header/blurb (ReaderProfile.
 //                      video_consulting_blurb_header/video_consulting_blurb) — the theme's
 //                      Script Consulting page shows these instead of the reader's generic bio.
@@ -100,6 +104,18 @@ class VideoConsultingBookingController extends Controller
         return response()->json(
             VideoConsultingDuration::active()->get(['id', 'minutes', 'label', 'base_rate', 'base_rate_percent'])
         );
+    }
+
+    /**
+     * The plain sitewide on/off switch (Settings > Services > Video Consulting), independent of
+     * any individual reader's video_consulting_enabled override — readers() intentionally still
+     * returns a reader whose own override is explicitly "enabled" even while this is off (see
+     * VideoConsultingAccess::enabledFor()), so the theme's sales page needs this separate flag
+     * to know when to show a maintenance message instead of that reader list.
+     */
+    public function status(): JsonResponse
+    {
+        return response()->json(['enabled' => VideoConsultingAccess::enabledGlobally()]);
     }
 
     /**

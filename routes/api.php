@@ -27,6 +27,7 @@ Route::middleware(['throttle:60,1', 'portal.secret'])->prefix('video-consulting/
 // PORTAL INTEGRATION: called server-side by the theme's video consulting checkout upgrade
 // (Phase 6) and /upload/ slot picker — see woo_video-consulting.php / sr-upload-system.php.
 Route::middleware(['throttle:60,1', 'portal.secret'])->prefix('video-consulting')->group(function () {
+    Route::get('/status', [VideoConsultingBookingController::class, 'status']);
     Route::get('/durations', [VideoConsultingBookingController::class, 'durations']);
     Route::get('/readers', [VideoConsultingBookingController::class, 'readers']);
     Route::get('/readers/{reader}/rates', [VideoConsultingBookingController::class, 'readerRates']);
