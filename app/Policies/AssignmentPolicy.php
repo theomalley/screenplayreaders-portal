@@ -1,5 +1,13 @@
 <?php
 
+// v1.13 — 2026-12-04 | accept(): new clause via AssignmentDelayService::isVisibleNow() — a reader
+//                      still inside their admin-configured "Assignment Delay" window (based on how
+//                      many assignments they've completed recently) is denied, same as
+//                      isHiddenFromReader(); admin/editor always bypass. Split the rest of the
+//                      old accept() body out into acceptIgnoringDelay() — ReaderNotificationService
+//                      gates on that (not accept()) when deciding whether a reader is worth
+//                      considering at all, since a reader failing only the delay still needs a
+//                      deferred notification once it elapses, not a silent skip.
 // v1.12 — 2026-11-28 | deleteWherebyRecording() tightened from canManageAssignments() (admin+
 //                      editor) to isAdmin() only; add deleteSpacesRecording() with the same
 //                      admin-only gate. streamRecording()/downloadRecording() are unchanged —
@@ -54,10 +62,13 @@ namespace App\Policies;
 
 use App\Models\Assignment;
 use App\Models\User;
+use App\Services\AssignmentDelayService;
 use App\Support\TierAccess;
 
 class AssignmentPolicy
 {
+    public function __construct(private AssignmentDelayService $delayService = new AssignmentDelayService()) {}
+
     /** Admin and editor can see all assignments including incoming */
     public function viewAny(User $user): bool
     {
@@ -127,6 +138,21 @@ class AssignmentPolicy
 
     /** Reader, editor, or admin self-assigning an unassigned assignment */
     public function accept(User $user, Assignment $assignment): bool
+    {
+        return $this->acceptIgnoringDelay($user, $assignment)
+            && ($user->canManageAssignments() || $this->delayService->isVisibleNow($user, $assignment));
+    }
+
+    /**
+     * Every accept() check except the Assignment Delay gate. ReaderNotificationService uses
+     * this (via Gate::allows('acceptIgnoringDelay', ...)) to decide whether a reader is worth
+     * considering for this assignment AT ALL — vs. accept() itself, which a still-delayed
+     * reader must fail so the Accept button and immediate notification are both blocked. If
+     * notifyNewAssignment() instead used accept() directly here, a delayed reader would never
+     * even reach the delay-vs-immediate branch (sendOrDelay()) — they'd just be skipped
+     * outright and never notified once their delay elapsed.
+     */
+    public function acceptIgnoringDelay(User $user, Assignment $assignment): bool
     {
         $isDirectlyRequested = $assignment->requested_reader_id === $user->id;
         $tierMatch = $user->canManageAssignments() || $isDirectlyRequested || $this->tierMatch($user, $assignment, forAccept: true);

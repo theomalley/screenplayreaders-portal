@@ -1,5 +1,17 @@
 <?php
 
+// v1.7 — 2026-12-04 | Assignment Delay feature: both notification paths now gate on
+//                      'acceptIgnoringDelay' instead of 'accept' (accept() itself now also
+//                      denies a still-delayed reader — see AssignmentPolicy v1.13 — which would
+//                      otherwise make a delayed reader get skipped outright here instead of
+//                      deferred), then check AssignmentDelayService::remainingDelaySeconds()
+//                      before sending — a reader still inside their delay window gets a
+//                      SendDelayedAssignmentNotification job dispatched with ->delay() instead
+//                      of an immediate Mail::send(). The inline claim+send was extracted into
+//                      sendSingleNotification(); a new sendDelayedNotification() (called by that
+//                      job once the delay elapses) re-checks the reader's current notification
+//                      preferences/capacity fresh, not just the gate, since those can drift
+//                      during a multi-hour wait.
 // v1.6 — 2026-08-29 | Fix: the requested-reader path required email_notify_requests exactly,
 //                      with no fallback to email_notify_any — unlike the rush path a few lines
 //                      below, which already ORs the two. The profile form displays "Reader
@@ -39,6 +51,7 @@
 
 namespace App\Services;
 
+use App\Jobs\SendDelayedAssignmentNotification;
 use App\Mail\NewAssignmentMail;
 use App\Models\Assignment;
 use App\Models\ReaderProfile;
@@ -49,6 +62,8 @@ use Illuminate\Support\Facades\Mail;
 
 class ReaderNotificationService
 {
+    public function __construct(private AssignmentDelayService $delayService = new AssignmentDelayService()) {}
+
     /**
      * Notify eligible readers that a new assignment is available.
      * Call this after any assignment is created or transitions to STATUS_UNASSIGNED.
@@ -65,13 +80,11 @@ class ReaderNotificationService
 
             if (
                 $requested &&
-                Gate::forUser($requested)->allows('accept', $assignment) &&
+                Gate::forUser($requested)->allows('acceptIgnoringDelay', $assignment) &&
                 $this->requestNotificationEnabled($requested->readerProfile, $assignment) &&
-                ! $this->skipForCapacity($requested->readerProfile, true) &&
-                $this->claimNotification($assignment->order_number, $requested->id)
+                ! $this->skipForCapacity($requested->readerProfile, true)
             ) {
-                Mail::to($requested->email)
-                    ->send(new NewAssignmentMail($assignment, $requested, 'request'));
+                $this->sendOrDelay($assignment, $requested, 'request');
             }
 
             $this->notifyOptedInAdmins($assignment, 'request');
@@ -105,7 +118,7 @@ class ReaderNotificationService
         $context = $assignment->rush ? 'rush' : 'any';
 
         foreach ($readers as $reader) {
-            if (! Gate::forUser($reader)->allows('accept', $assignment)) {
+            if (! Gate::forUser($reader)->allows('acceptIgnoringDelay', $assignment)) {
                 continue;
             }
 
@@ -113,13 +126,63 @@ class ReaderNotificationService
                 continue;
             }
 
-            if (! $this->claimNotification($assignment->order_number, $reader->id)) {
-                continue;
-            }
-
-            Mail::to($reader->email)
-                ->send(new NewAssignmentMail($assignment, $reader, $context));
+            $this->sendOrDelay($assignment, $reader, $context);
         }
+    }
+
+    /**
+     * Sends now, or — if AssignmentDelayService says this reader is still inside their
+     * Assignment Delay window — dispatches a job to send once it elapses instead.
+     */
+    private function sendOrDelay(Assignment $assignment, User $reader, string $context): void
+    {
+        $remaining = $this->delayService->remainingDelaySeconds($reader, $assignment);
+
+        if ($remaining > 0) {
+            SendDelayedAssignmentNotification::dispatch($assignment->id, $reader->id, $context)
+                ->delay(now()->addSeconds($remaining));
+
+            return;
+        }
+
+        $this->sendSingleNotification($assignment, $reader, $context);
+    }
+
+    /** Claims the reader's one-shot-per-order ledger slot and sends, if the claim succeeds. */
+    private function sendSingleNotification(Assignment $assignment, User $reader, string $context): void
+    {
+        if (! $this->claimNotification($assignment->order_number, $reader->id)) {
+            return;
+        }
+
+        Mail::to($reader->email)
+            ->send(new NewAssignmentMail($assignment, $reader, $context));
+    }
+
+    /**
+     * Called by SendDelayedAssignmentNotification once the reader's delay has elapsed and the
+     * accept() gate still passes. Re-checks the reader's current notification
+     * preferences/capacity fresh — not just the gate — since those can drift during a
+     * multi-hour wait (e.g. the reader toggled notifications off, or went over capacity).
+     */
+    public function sendDelayedNotification(Assignment $assignment, User $reader, string $context): void
+    {
+        $profile = $reader->readerProfile;
+
+        if ($context === 'request') {
+            $stillWants = $this->requestNotificationEnabled($profile, $assignment)
+                && ! $this->skipForCapacity($profile, true);
+        } else {
+            $stillWants = (bool) $profile?->email_notifications
+                && ((bool) $profile?->email_notify_any || ($context === 'rush' && (bool) $profile?->email_notify_rush))
+                && ! $this->skipForCapacity($profile, false);
+        }
+
+        if (! $stillWants) {
+            return;
+        }
+
+        $this->sendSingleNotification($assignment, $reader, $context);
     }
 
     /**

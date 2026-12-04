@@ -102,6 +102,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
+// v1.28 — 2026-12-04 | Add scopeNotDelayedFor() — Assignment Delay feature, chained onto
+//                      scopeAvailable() in the reader's available-assignments list query. See
+//                      App\Services\AssignmentDelayService.
 // v1.27 — 2026-07-20 | Replace the tier tinyint with a tiers() belongsToMany (assignment_tier
 //                      pivot) — an assignment can now belong to any number of dynamic tiers, or
 //                      none. scopeAvailable()/scopeAcceptedRequests() delegate cross-visibility
@@ -727,6 +730,27 @@ class Assignment extends Model
                 }
             })
             ->notHiddenFrom($userId);
+    }
+
+    /**
+     * Excludes assignments still delay-gated for a specific reader under the admin-configured
+     * "Assignment Delay" feature (App\Services\AssignmentDelayService) — $delayHours is that
+     * reader's own current delay (0 = feature off / reader not currently delayed, filters
+     * nothing). $rushExempt mirrors the admin's "exempt rush from delay" toggle.
+     */
+    public function scopeNotDelayedFor($query, float $delayHours, bool $rushExempt)
+    {
+        if ($delayHours <= 0) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($delayHours, $rushExempt) {
+            $q->where('unassigned_at', '<=', now()->subHours($delayHours));
+
+            if ($rushExempt) {
+                $q->orWhere('rush', true);
+            }
+        });
     }
 
     /**

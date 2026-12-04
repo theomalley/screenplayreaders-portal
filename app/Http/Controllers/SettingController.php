@@ -1,5 +1,11 @@
 <?php
 
+// v2.28 — 2026-12-04 | Add servicesAssignmentDelay()/updateAssignmentDelaySettings()/
+//                      updateAssignmentDelayTiers() — Assignment Delay feature (enable toggle,
+//                      lookback window, rush-exempt toggle, and the tiered completed-count ->
+//                      delay-hours rules), mirroring the Video Consulting durations pattern
+//                      (full-resubmit-and-diff, no canBeDeleted() guard needed since no rows
+//                      reference a tier). See App\Services\AssignmentDelayService.
 // v2.27 — 2026-11-20 | updateVideoConsultingDurations() now also accepts base_rate_percent —
 //                      the company's cut can scale with a reader's own rate instead of staying
 //                      flat, now that reader rates can go as high as $5000. Also removed the
@@ -76,6 +82,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Assignment;
+use App\Models\AssignmentDelayTier;
 use App\Models\FollowupToken;
 use App\Models\Setting;
 use App\Models\User;
@@ -168,6 +175,20 @@ class SettingController extends Controller
 
         return view('settings.services.video-consulting', compact(
             'isAdmin', 'videoConsultingEnabled', 'videoConsultingLeadHoursBounds', 'videoConsultingDurations',
+        ));
+    }
+
+    public function servicesAssignmentDelay(): View
+    {
+        $this->authorize('manage-settings');
+
+        $isAdmin = auth()->user()->isAdmin();
+
+        $assignmentDelaySettings = Setting::getAssignmentDelaySettings();
+        $assignmentDelayTiers = $isAdmin ? AssignmentDelayTier::orderByDesc('min_completed_count')->get() : null;
+
+        return view('settings.services.assignment-delay', compact(
+            'isAdmin', 'assignmentDelaySettings', 'assignmentDelayTiers',
         ));
     }
 
@@ -396,6 +417,75 @@ class SettingController extends Controller
         }
 
         return redirect()->route('settings.services.video-consulting')->with('success', 'Video consulting durations saved.');
+    }
+
+    /**
+     * Assignment Delay scalars: on/off, the global lookback window (hours) used by every tier,
+     * and whether rush assignments are exempt from the delay entirely. See
+     * App\Services\AssignmentDelayService.
+     */
+    public function updateAssignmentDelaySettings(Request $request): RedirectResponse
+    {
+        $this->authorize('manage-settings');
+
+        $data = $request->validate([
+            'lookback_hours' => ['required', 'integer', 'min:1', 'max:720'],
+        ]);
+
+        Setting::setValue('assignment_delay_enabled', $request->boolean('assignment_delay_enabled') ? '1' : '0');
+        Setting::setValue('assignment_delay_lookback_hours', $data['lookback_hours']);
+        Setting::setValue('assignment_delay_rush_exempt', $request->boolean('assignment_delay_rush_exempt') ? '1' : '0');
+
+        return redirect()->route('settings.services.assignment-delay')->with('success', 'Assignment delay settings updated.');
+    }
+
+    /**
+     * Tiered rules (completed-assignments-in-window threshold -> delay hours). The whole list is
+     * resubmitted on every save (same convention as updateVideoConsultingDurations()); unlike
+     * video consulting durations, no rows reference a tier, so one missing from the resubmission
+     * is simply deleted — no canBeDeleted()-style guard needed.
+     */
+    public function updateAssignmentDelayTiers(Request $request): RedirectResponse
+    {
+        $this->authorize('manage-settings-admin-only');
+
+        $data = $request->validate([
+            'tiers'                        => 'nullable|array',
+            'tiers.*.id'                   => 'nullable|integer',
+            'tiers.*.min_completed_count'  => 'required|integer|min:0|max:1000',
+            'tiers.*.delay_hours'          => 'required|numeric|min:0|max:720',
+        ]);
+
+        $rows = $data['tiers'] ?? [];
+
+        $thresholds = array_map(fn ($row) => (int) $row['min_completed_count'], $rows);
+        if (count($thresholds) !== count(array_unique($thresholds))) {
+            return back()->withErrors(['tiers' => 'Each tier must have a different "completed assignments" threshold.'])->withInput();
+        }
+
+        $kept = [];
+
+        foreach ($rows as $i => $row) {
+            $attrs = [
+                'min_completed_count' => (int) $row['min_completed_count'],
+                'delay_hours'         => (float) $row['delay_hours'],
+                'sort_order'          => $i,
+            ];
+
+            $tier = ! empty($row['id']) ? AssignmentDelayTier::find($row['id']) : null;
+
+            if ($tier) {
+                $tier->update($attrs);
+            } else {
+                $tier = AssignmentDelayTier::create($attrs);
+            }
+
+            $kept[] = $tier->id;
+        }
+
+        AssignmentDelayTier::whereNotIn('id', $kept)->delete();
+
+        return redirect()->route('settings.services.assignment-delay')->with('success', 'Assignment delay tiers saved.');
     }
 
     public function updateSessionTimeout(Request $request): RedirectResponse

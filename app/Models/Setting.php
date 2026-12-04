@@ -1,5 +1,10 @@
 <?php
 
+// v1.22 — 2026-12-04 | Add ASSIGNMENT_DELAY_DEFAULTS and getAssignmentDelaySettings() —
+//                      admin-configurable on/off, lookback window (hours), and rush-exemption
+//                      toggle for App\Services\AssignmentDelayService. Tier rows (completed-count
+//                      threshold -> delay hours) live in their own assignment_delay_tiers table,
+//                      not here, since they're list-shaped (mirrors video_consulting_durations).
 // v1.21 — 2026-11-15 | Add VIDEO_CONSULTING_LEAD_HOURS_DEFAULTS and
 //                      getVideoConsultingLeadHoursBounds() — admin-configurable min/max for how
 //                      much lead time a reader can require before their first bookable slot.
@@ -647,6 +652,26 @@ HTML;
             'hide_invoice_orders' => (bool) self::getValue('order_log_editor_hide_invoice_orders', false),
             'blocked_product_ids' => array_filter(array_map('trim', explode(',', self::getValue('order_log_editor_blocked_product_ids', '')))),
             'hidden_columns'      => json_decode(self::getValue('order_log_editor_hidden_columns', '[]'), true) ?: [],
+        ];
+    }
+
+    /**
+     * Assignment Delay feature defaults — see App\Services\AssignmentDelayService. Tier rows
+     * (completed-count threshold -> delay hours) are not scalar settings; they live in their
+     * own assignment_delay_tiers table (App\Models\AssignmentDelayTier).
+     */
+    public const ASSIGNMENT_DELAY_DEFAULTS = [
+        'enabled'        => false,
+        'lookback_hours' => 24,
+        'rush_exempt'    => true,
+    ];
+
+    public static function getAssignmentDelaySettings(): array
+    {
+        return [
+            'enabled'        => (bool) self::getValue('assignment_delay_enabled', self::ASSIGNMENT_DELAY_DEFAULTS['enabled']),
+            'lookback_hours' => (int) self::getValue('assignment_delay_lookback_hours', self::ASSIGNMENT_DELAY_DEFAULTS['lookback_hours']),
+            'rush_exempt'    => (bool) self::getValue('assignment_delay_rush_exempt', self::ASSIGNMENT_DELAY_DEFAULTS['rush_exempt']),
         ];
     }
 }

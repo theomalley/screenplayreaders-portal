@@ -197,6 +197,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/settings/appearance', [SettingController::class, 'appearance'])->name('settings.appearance');
     Route::get('/settings/services/coverage', [SettingController::class, 'servicesCoverage'])->name('settings.services.coverage');
     Route::get('/settings/services/video-consulting', [SettingController::class, 'servicesVideoConsulting'])->name('settings.services.video-consulting');
+    Route::get('/settings/services/assignment-delay', [SettingController::class, 'servicesAssignmentDelay'])->name('settings.services.assignment-delay');
     Route::get('/settings/emails', [SettingController::class, 'emails'])->name('settings.emails');
     Route::get('/settings/orders', [SettingController::class, 'orders'])->name('settings.orders');
     Route::post('/settings/logo', [SettingController::class, 'uploadLogo'])->name('settings.logo');
@@ -207,6 +208,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/settings/capacity-override', [SettingController::class, 'updateCapacityOverride'])->name('settings.capacity-override');
     Route::patch('/settings/video-consulting', [SettingController::class, 'updateVideoConsultingEnabled'])->name('settings.video-consulting');
     Route::patch('/settings/video-consulting-durations', [SettingController::class, 'updateVideoConsultingDurations'])->name('settings.video-consulting-durations');
+    Route::patch('/settings/assignment-delay', [SettingController::class, 'updateAssignmentDelaySettings'])->name('settings.assignment-delay');
+    Route::patch('/settings/assignment-delay-tiers', [SettingController::class, 'updateAssignmentDelayTiers'])->name('settings.assignment-delay-tiers');
     Route::patch('/settings/session-timeout', [SettingController::class, 'updateSessionTimeout'])->name('settings.session-timeout');
     Route::patch('/settings/invoice', [SettingController::class, 'updateInvoiceSettings'])->name('settings.invoice');
     Route::patch('/settings/theme', [SettingController::class, 'updateTheme'])->name('settings.theme');

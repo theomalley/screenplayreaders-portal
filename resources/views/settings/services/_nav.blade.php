@@ -2,6 +2,7 @@
     $serviceTabs = [
         ['route' => 'settings.services.coverage',         'label' => 'Coverage',            'active' => ['settings.services.coverage']],
         ['route' => 'settings.services.video-consulting', 'label' => 'Video Consulting',    'active' => ['settings.services.video-consulting']],
+        ['route' => 'settings.services.assignment-delay',  'label' => 'Assignment Delay',    'active' => ['settings.services.assignment-delay']],
         ['route' => 'budget-admin.index',                 'label' => 'Budget',              'active' => ['budget-admin.*']],
         ['route' => 'script-registrations.test',          'label' => 'Script Registration', 'active' => ['script-registrations.test*']],
     ];

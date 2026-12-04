@@ -1,5 +1,8 @@
 <?php
 
+// v2.38 — 2026-12-04 | index() (reader branch): chain Assignment::scopeNotDelayedFor() onto the
+//                      available-assignments query — Assignment Delay feature, see
+//                      App\Services\AssignmentDelayService.
 // v2.37 — 2026-12-01 | BUG FIX: index()'s $pendingApprovals query (the "Profile Approvals
 //                      Needed" panel) only checked bio_pending — a user with only a pending
 //                      photo or video-consulting-listing change never appeared. Now also checks
@@ -322,7 +325,10 @@ class AssignmentController extends Controller
             Assignment::ensureSandboxAssignment();
         }
 
+        $delayService = app(\App\Services\AssignmentDelayService::class);
+
         $available = Assignment::available($user->id, $viewableGroups)
+            ->notDelayedFor($delayService->delayHoursFor($user), $delayService->rushExempt())
             ->with(['requestedReader.readerProfile', 'videoConsultingHold'])
             ->orderByRaw('rush DESC')
             ->orderBy('unassigned_at', 'asc')

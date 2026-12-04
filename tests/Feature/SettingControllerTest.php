@@ -26,10 +26,12 @@ class SettingControllerTest extends TestCase
             'appearance'             => ['GET', '/settings/appearance'],
             'services-coverage'      => ['GET', '/settings/services/coverage'],
             'services-video-consulting' => ['GET', '/settings/services/video-consulting'],
+            'services-assignment-delay' => ['GET', '/settings/services/assignment-delay'],
             'emails'                 => ['GET', '/settings/emails'],
             'orders'                 => ['GET', '/settings/orders'],
             'capacity-override'      => ['PATCH', '/settings/capacity-override'],
             'video-consulting'       => ['PATCH', '/settings/video-consulting'],
+            'assignment-delay'       => ['PATCH', '/settings/assignment-delay'],
             'theme'                  => ['PATCH', '/settings/theme'],
             'email-all-readers'      => ['POST', '/settings/email-all-readers'],
         ];
@@ -71,6 +73,7 @@ class SettingControllerTest extends TestCase
             'commission-products.add'            => ['POST', '/settings/commission-products/add'],
             'commission-products.remove'         => ['POST', '/settings/commission-products/remove'],
             'video-consulting-durations'         => ['PATCH', '/settings/video-consulting-durations'],
+            'assignment-delay-tiers'             => ['PATCH', '/settings/assignment-delay-tiers'],
         ];
     }
 
@@ -164,5 +167,61 @@ class SettingControllerTest extends TestCase
 
         $response->assertRedirect(route('settings.services.video-consulting'));
         $this->assertDatabaseHas('video_consulting_durations', ['minutes' => 30, 'base_rate_percent' => 0]);
+    }
+
+    public function test_admin_can_save_assignment_delay_settings(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $response = $this->actingAs($admin)->patch('/settings/assignment-delay', [
+            'assignment_delay_enabled'     => '1',
+            'lookback_hours'               => 48,
+            'assignment_delay_rush_exempt' => '1',
+        ]);
+
+        $response->assertRedirect(route('settings.services.assignment-delay'));
+        $this->assertSame(['enabled' => true, 'lookback_hours' => 48, 'rush_exempt' => true], \App\Models\Setting::getAssignmentDelaySettings());
+    }
+
+    public function test_admin_can_save_assignment_delay_tiers(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $response = $this->actingAs($admin)->patch('/settings/assignment-delay-tiers', [
+            'tiers' => [
+                ['id' => null, 'min_completed_count' => 1, 'delay_hours' => 1],
+                ['id' => null, 'min_completed_count' => 2, 'delay_hours' => 2],
+            ],
+        ]);
+
+        $response->assertRedirect(route('settings.services.assignment-delay'));
+        $this->assertDatabaseHas('assignment_delay_tiers', ['min_completed_count' => 1, 'delay_hours' => 1]);
+        $this->assertDatabaseHas('assignment_delay_tiers', ['min_completed_count' => 2, 'delay_hours' => 2]);
+    }
+
+    public function test_assignment_delay_tiers_with_duplicate_thresholds_are_rejected(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $response = $this->actingAs($admin)->patch('/settings/assignment-delay-tiers', [
+            'tiers' => [
+                ['id' => null, 'min_completed_count' => 1, 'delay_hours' => 1],
+                ['id' => null, 'min_completed_count' => 1, 'delay_hours' => 3],
+            ],
+        ]);
+
+        $response->assertSessionHasErrors('tiers');
+        $this->assertDatabaseCount('assignment_delay_tiers', 0);
+    }
+
+    public function test_resubmitting_assignment_delay_tiers_without_a_row_deletes_it(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $tier = \App\Models\AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_hours' => 1, 'sort_order' => 0]);
+
+        $this->actingAs($admin)->patch('/settings/assignment-delay-tiers', ['tiers' => []]);
+
+        $this->assertDatabaseMissing('assignment_delay_tiers', ['id' => $tier->id]);
     }
 }
