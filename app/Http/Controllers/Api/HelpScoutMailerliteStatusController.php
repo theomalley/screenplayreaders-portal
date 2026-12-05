@@ -1,5 +1,13 @@
 <?php
 
+// v1.2 — 2026-12-05 | Response was a JSON {"html": ...} envelope (the classic Legacy
+//                     Dynamic App contract), but this request shape (GET + query-param
+//                     signature + installation-ids/application-id/application-slug) is
+//                     actually HelpScout's newer App Developer Platform — confirmed via
+//                     their docs that this Content URL is loaded directly as an iframe
+//                     src, not called as a JSON API, so HelpScout was just displaying
+//                     our raw JSON text in a pretty-print viewer instead of rendering
+//                     it. Now returns a real text/html document instead.
 // v1.1 — 2026-12-05 | Forge's default nginx site.conf also forces X-Frame-Options on
 //                     every 2xx response (add_header without "always" — only fires on
 //                     2xx/3xx, which is why a 401 test didn't show it) — same symptom
@@ -9,42 +17,39 @@
 //                     spec, a browser that understands frame-ancestors ignores
 //                     X-Frame-Options entirely when both are present, so this doesn't
 //                     need nginx's header removed, just outvoted.
-// v1.0 — 2026-12-05 | Content URL for a HelpScout "Dynamic App" (classic Custom App,
-//                     sidebar panel) showing whether a conversation's customer is a
-//                     MailerLite subscriber. Originally built on the WordPress theme
-//                     (wp-json/sr/v1/helpscout/mailerlite-status), moved here because
+// v1.0 — 2026-12-05 | Content URL for a HelpScout sidebar app showing whether a
+//                     conversation's customer is a MailerLite subscriber. Originally
+//                     built on the WordPress theme, moved here because
 //                     screenplayreaders.com's Cloudways WAF forces X-Frame-Options on
 //                     every response, which blocks HelpScout from framing it — this
 //                     app isn't behind that WAF. Confirmed by hand that HelpScout
-//                     actually calls this as a signed GET with query params (NOT a
-//                     signed POST body as HelpScout's own "Dynamic Apps" doc page
-//                     describes) — real captured query string: conversation-id,
-//                     conversation-number, customer-id, mailbox-id, user-id,
-//                     installation-ids, application-id, application-slug,
-//                     X-HelpScout-Signature. Signature verified against a real
-//                     captured request/signature pair: HMAC-SHA1 (base64) of
-//                     json_encode() of every query param except the signature
-//                     itself, in the order they arrive — per HelpScout's
-//                     "Signature Validation" guide.
+//                     actually calls this as a signed GET with query params — real
+//                     captured query string: conversation-id, conversation-number,
+//                     customer-id, mailbox-id, user-id, installation-ids,
+//                     application-id, application-slug, X-HelpScout-Signature.
+//                     Signature verified against a real captured request/signature
+//                     pair: HMAC-SHA1 (base64) of json_encode() of every query param
+//                     except the signature itself, in the order they arrive — per
+//                     HelpScout's "Signature Validation" guide.
 
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\HelpScoutService;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class HelpScoutMailerliteStatusController extends Controller
 {
-    public function show(Request $request): JsonResponse
+    public function show(Request $request): Response
     {
         $secret = config('services.helpscout.app_secret');
 
         if (empty($secret)) {
-            return $this->jsonWithFrameAncestors(['html' => '<p class="muted">App not configured.</p>']);
+            return $this->htmlPage('<p class="muted">App not configured.</p>');
         }
 
         $params    = $request->query();
@@ -55,52 +60,68 @@ class HelpScoutMailerliteStatusController extends Controller
 
         if (empty($signature) || ! hash_equals($expected, $signature)) {
             Log::warning('HelpScout MailerLite panel: signature verification failed');
-            return response()->json(['error' => 'Invalid signature.'], 401);
+            return response('Invalid signature.', 401);
         }
 
         $customerId = (int) ($params['customer-id'] ?? 0);
 
         if (! $customerId) {
-            return $this->jsonWithFrameAncestors(['html' => '<p class="muted">No customer on this conversation.</p>']);
+            return $this->htmlPage('<p class="muted">No customer on this conversation.</p>');
         }
 
         $email = app(HelpScoutService::class)->getCustomerEmail($customerId);
 
         if (empty($email)) {
-            return $this->jsonWithFrameAncestors(['html' => '<p class="muted">No email address on this contact.</p>']);
+            return $this->htmlPage('<p class="muted">No email address on this contact.</p>');
         }
 
         $status = $this->mailerliteStatus($email);
 
         if ($status === null) {
-            return $this->jsonWithFrameAncestors(['html' => '<p class="muted">MailerLite status unavailable right now.</p>']);
+            return $this->htmlPage('<p class="muted">MailerLite status unavailable right now.</p>');
         }
 
         $subscribed = $status === 'active';
         $label      = $subscribed ? 'Subscribed' : 'Not subscribed';
         $color      = $subscribed ? '#2e7d32' : '#999999';
 
-        return $this->jsonWithFrameAncestors([
-            'html' => sprintf(
-                '<p><strong>MailerLite:</strong> <span style="color:%s;">%s</span></p>',
-                $color,
-                $label
-            ),
-        ]);
+        return $this->htmlPage(sprintf(
+            '<p><strong>MailerLite:</strong> <span style="color:%s;">%s</span></p>',
+            $color,
+            $label
+        ));
     }
 
     /**
-     * Forge's default nginx config forces X-Frame-Options: SAMEORIGIN on every 2xx
-     * response (see v1.1 changelog note above) — adding this CSP header lets browsers
-     * that support frame-ancestors ignore it and allow HelpScout's own domains to
-     * frame this response.
+     * Wraps a body fragment in a minimal HTML document — this Content URL is loaded
+     * directly as an iframe src by HelpScout, not called as a JSON API (see v1.2
+     * changelog note above). Also carries the Content-Security-Policy frame-ancestors
+     * header so browsers that support it ignore Forge's forced X-Frame-Options (see
+     * v1.1 note) and allow HelpScout's own domains to frame this page.
      */
-    private function jsonWithFrameAncestors(array $data): JsonResponse
+    private function htmlPage(string $bodyHtml): Response
     {
-        return response()->json($data)->header(
-            'Content-Security-Policy',
-            "frame-ancestors 'self' https://secure.helpscout.net https://*.helpscout.net https://*.helpscoutapp.com;"
-        );
+        $html = <<<HTML
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; padding: 8px 4px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; color: #223; }
+  p { margin: 0; }
+  .muted { color: #999; }
+</style>
+</head>
+<body>{$bodyHtml}</body>
+</html>
+HTML;
+
+        return response($html, 200)
+            ->header('Content-Type', 'text/html')
+            ->header(
+                'Content-Security-Policy',
+                "frame-ancestors 'self' https://secure.helpscout.net https://*.helpscout.net https://*.helpscoutapp.com;"
+            );
     }
 
     /**
