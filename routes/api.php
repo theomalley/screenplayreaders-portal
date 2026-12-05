@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\HelpScoutConversationController;
+use App\Http\Controllers\Api\HelpScoutMailerliteStatusController;
 use App\Http\Controllers\Api\HelpScoutWebhookController;
 use App\Http\Controllers\Api\IncomingAssignmentController;
 use App\Http\Controllers\Api\OrderRevenueController;
@@ -51,6 +52,13 @@ Route::post('/helpscout-conversation', [HelpScoutConversationController::class, 
 // NOTE: authenticated via HMAC signature (X-HelpScout-Signature), not the shared portal
 // secret — this is a different provider/mechanism, so 'portal.secret' does not apply here.
 Route::post('/helpscout-webhook', [HelpScoutWebhookController::class, 'store'])->middleware('throttle:60,1');
+
+// HELPSCOUT INTEGRATION: Content URL for the "MailerLite Status" Dynamic App sidebar
+// panel — a signed GET with query-param auth (own X-HelpScout-Signature check), not
+// portal.secret. Moved here from the WordPress theme because screenplayreaders.com's
+// Cloudways WAF forces X-Frame-Options on every response, blocking HelpScout from
+// framing it.
+Route::get('/helpscout/mailerlite-status', [HelpScoutMailerliteStatusController::class, 'show'])->middleware('throttle:60,1');
 
 // WHEREBY INTEGRATION: webhook fired by Whereby when a video consulting call's cloud
 // recording finishes. Authenticated via its own Whereby-Signature header, not portal.secret.
