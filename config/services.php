@@ -67,11 +67,6 @@ return [
         'client_id'      => env('HELPSCOUT_CLIENT_ID'),
         'client_secret'  => env('HELPSCOUT_CLIENT_SECRET'),
         'webhook_secret' => env('HELPSCOUT_WEBHOOK_SECRET'),
-        'app_secret'     => env('HELPSCOUT_APP_SECRET'),
-    ],
-
-    'mailerlite' => [
-        'api_key' => env('MAILERLITE_API_KEY'),
     ],
 
     'woocommerce' => [

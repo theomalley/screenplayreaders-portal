@@ -382,20 +382,6 @@ class HelpScoutService
         return $response->json() ?? [];
     }
 
-    /** Primary email address for a HelpScout customer ID, or null if they have none / the fetch fails. */
-    public function getCustomerEmail(int $customerId): ?string
-    {
-        $customer = $this->fetchCustomer($customerId, $this->getToken());
-
-        foreach ($customer['_embedded']['emails'] ?? [] as $entry) {
-            if (! empty($entry['value']) && filter_var($entry['value'], FILTER_VALIDATE_EMAIL)) {
-                return $entry['value'];
-            }
-        }
-
-        return null;
-    }
-
     /**
      * Resolve a possibly-stale conversation ID to its canonical current ID.
      * HelpScout returns 200 for a merged/redirected conversation ID on GET, but the
