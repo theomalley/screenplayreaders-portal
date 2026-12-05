@@ -60,6 +60,11 @@ Route::post('/helpscout-webhook', [HelpScoutWebhookController::class, 'store'])-
 // framing it.
 Route::get('/helpscout/mailerlite-status', [HelpScoutMailerliteStatusController::class, 'show'])->middleware('throttle:60,1');
 
+// Form submission from inside that same panel (the group checkboxes) — authenticated
+// by its own short-lived HMAC token embedded in the form, not HelpScout's signature
+// (HelpScout only signs its iframe load, not an in-page form post).
+Route::post('/helpscout/mailerlite-status', [HelpScoutMailerliteStatusController::class, 'update'])->middleware('throttle:30,1');
+
 // WHEREBY INTEGRATION: webhook fired by Whereby when a video consulting call's cloud
 // recording finishes. Authenticated via its own Whereby-Signature header, not portal.secret.
 Route::post('/whereby-webhook', [WherebyWebhookController::class, 'store'])->middleware('throttle:60,1');

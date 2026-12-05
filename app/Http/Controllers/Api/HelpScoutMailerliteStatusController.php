@@ -1,5 +1,18 @@
 <?php
 
+// v1.3 — 2026-12-05 | Added three checkboxes letting the agent add/remove the contact
+//                     from specific MailerLite groups (Screenplay Readers, Signup
+//                     Form, First-Time Customers — hardcoded IDs below, chosen by the
+//                     user). The form posts back to this same URL rather than through
+//                     HelpScout's signed GET (HelpScout only signs its own iframe
+//                     load, not a form submission inside the page), so the form
+//                     instead carries its own short-lived HMAC token binding the
+//                     customer id + email, generated when the panel is rendered and
+//                     re-checked on submit. GET /api/subscribers/{email}?include=groups
+//                     confirmed empirically to return full group objects for groups
+//                     the subscriber belongs to (docs were ambiguous on this). Group
+//                     names resolved via GET /api/groups (no single-group-by-id
+//                     endpoint exists) and cached 24h since they rarely change.
 // v1.2 — 2026-12-05 | Response was a JSON {"html": ...} envelope (the classic Legacy
 //                     Dynamic App contract), but this request shape (GET + query-param
 //                     signature + installation-ids/application-id/application-slug) is
@@ -44,6 +57,15 @@ use Illuminate\Support\Facades\Log;
 
 class HelpScoutMailerliteStatusController extends Controller
 {
+    /** Group IDs the panel shows a checkbox for, chosen by the user — id => short label. */
+    private const GROUPS = [
+        '96620704996263522' => null,
+        '96784516846191923' => null,
+        '96784444129544092' => null,
+    ];
+
+    private const FORM_TOKEN_TTL = 900; // 15 minutes — plenty for one panel view + submit.
+
     public function show(Request $request): Response
     {
         $secret = config('services.helpscout.app_secret');
@@ -75,21 +97,188 @@ class HelpScoutMailerliteStatusController extends Controller
             return $this->htmlPage('<p class="muted">No email address on this contact.</p>');
         }
 
-        $status = $this->mailerliteStatus($email);
+        return $this->renderPanel($customerId, $email);
+    }
 
-        if ($status === null) {
-            return $this->htmlPage('<p class="muted">MailerLite status unavailable right now.</p>');
+    public function update(Request $request): Response
+    {
+        $customerId = (int) $request->input('customer_id');
+        $email      = (string) $request->input('email');
+        $expiry     = (int) $request->input('expiry');
+        $token      = (string) $request->input('token');
+
+        if (! $customerId || ! $email || ! $this->validFormToken($customerId, $email, $expiry, $token)) {
+            return response('Invalid or expired form.', 401);
         }
 
-        $subscribed = $status === 'active';
-        $label      = $subscribed ? 'Subscribed' : 'Not subscribed';
-        $color      = $subscribed ? '#2e7d32' : '#999999';
-
-        return $this->htmlPage(sprintf(
-            '<p><strong>MailerLite:</strong> <span style="color:%s;">%s</span></p>',
-            $color,
-            $label
+        $checkedGroupIds = array_values(array_intersect(
+            (array) $request->input('groups', []),
+            array_keys(self::GROUPS)
         ));
+
+        $this->applyGroupMembership($email, $checkedGroupIds);
+
+        return $this->renderPanel($customerId, $email);
+    }
+
+    private function renderPanel(int $customerId, string $email): Response
+    {
+        $subscriber = $this->fetchSubscriber($email);
+
+        $statusLine = $subscriber === null
+            ? '<p class="muted">Not in MailerLite.</p>'
+            : sprintf(
+                '<p><strong>MailerLite:</strong> <span style="color:%s;">%s</span></p>',
+                $subscriber['status'] === 'active' ? '#2e7d32' : '#999999',
+                $subscriber['status'] === 'active' ? 'Subscribed' : 'Not subscribed'
+            );
+
+        $currentGroupIds = $subscriber['group_ids'] ?? [];
+        $groupNames      = $this->groupNames();
+        $expiry          = time() + self::FORM_TOKEN_TTL;
+        $token           = $this->formToken($customerId, $email, $expiry);
+
+        $checkboxes = '';
+        foreach (self::GROUPS as $groupId => $_) {
+            $checked = in_array($groupId, $currentGroupIds, true) ? ' checked' : '';
+            $label   = htmlspecialchars($groupNames[$groupId] ?? $groupId, ENT_QUOTES);
+            $checkboxes .= sprintf(
+                '<label class="group-row"><input type="checkbox" name="groups[]" value="%s"%s> %s</label>',
+                htmlspecialchars($groupId, ENT_QUOTES),
+                $checked,
+                $label
+            );
+        }
+
+        $body = $statusLine . sprintf(
+            '<form method="POST" action="/api/helpscout/mailerlite-status">
+                <input type="hidden" name="customer_id" value="%s">
+                <input type="hidden" name="email" value="%s">
+                <input type="hidden" name="expiry" value="%s">
+                <input type="hidden" name="token" value="%s">
+                %s
+                <button type="submit">Update</button>
+            </form>',
+            htmlspecialchars((string) $customerId, ENT_QUOTES),
+            htmlspecialchars($email, ENT_QUOTES),
+            htmlspecialchars((string) $expiry, ENT_QUOTES),
+            htmlspecialchars($token, ENT_QUOTES),
+            $checkboxes
+        );
+
+        return $this->htmlPage($body);
+    }
+
+    private function formToken(int $customerId, string $email, int $expiry): string
+    {
+        $secret = (string) config('services.helpscout.app_secret');
+        return hash_hmac('sha256', "{$customerId}|{$email}|{$expiry}", $secret);
+    }
+
+    private function validFormToken(int $customerId, string $email, int $expiry, string $token): bool
+    {
+        if ($expiry < time()) {
+            return false;
+        }
+
+        return hash_equals($this->formToken($customerId, $email, $expiry), $token);
+    }
+
+    /**
+     * Fetches a subscriber by email including their group memberships. Returns null
+     * if they don't exist in MailerLite at all yet.
+     */
+    private function fetchSubscriber(string $email): ?array
+    {
+        $apiKey = config('services.mailerlite.api_key');
+        if (empty($apiKey)) {
+            return null;
+        }
+
+        $response = Http::withToken($apiKey)
+            ->acceptJson()
+            ->get('https://connect.mailerlite.com/api/subscribers/' . rawurlencode($email), [
+                'include' => 'groups',
+            ]);
+
+        if (! $response->successful()) {
+            if ($response->status() !== 404) {
+                Log::warning('MailerLite subscriber lookup failed', ['status' => $response->status()]);
+            }
+            return null;
+        }
+
+        return [
+            'id'        => $response->json('data.id'),
+            'status'    => $response->json('data.status'),
+            'group_ids' => array_column($response->json('data.groups') ?? [], 'id'),
+        ];
+    }
+
+    /**
+     * Adds/removes the subscriber from our three known groups to match
+     * $checkedGroupIds. Creates the subscriber (upsert) if they don't exist yet.
+     */
+    private function applyGroupMembership(string $email, array $checkedGroupIds): void
+    {
+        $apiKey = config('services.mailerlite.api_key');
+        if (empty($apiKey)) {
+            return;
+        }
+
+        $subscriber = $this->fetchSubscriber($email);
+
+        if ($subscriber === null) {
+            if (empty($checkedGroupIds)) {
+                return;
+            }
+
+            Http::withToken($apiKey)->acceptJson()->post('https://connect.mailerlite.com/api/subscribers', [
+                'email'  => $email,
+                'groups' => $checkedGroupIds,
+            ]);
+            return;
+        }
+
+        $subscriberId = $subscriber['id'];
+        $currentIds   = array_intersect($subscriber['group_ids'], array_keys(self::GROUPS));
+
+        foreach (array_diff($checkedGroupIds, $currentIds) as $groupId) {
+            Http::withToken($apiKey)->acceptJson()
+                ->post("https://connect.mailerlite.com/api/subscribers/{$subscriberId}/groups/{$groupId}");
+        }
+
+        foreach (array_diff($currentIds, $checkedGroupIds) as $groupId) {
+            Http::withToken($apiKey)->acceptJson()
+                ->delete("https://connect.mailerlite.com/api/subscribers/{$subscriberId}/groups/{$groupId}");
+        }
+    }
+
+    /** id => name for our three known groups. There's no single-group-by-id endpoint, so this lists all groups and filters. Cached 24h. */
+    private function groupNames(): array
+    {
+        return Cache::remember('mailerlite_group_names', 86400, function () {
+            $apiKey = config('services.mailerlite.api_key');
+            if (empty($apiKey)) {
+                return [];
+            }
+
+            $response = Http::withToken($apiKey)->acceptJson()
+                ->get('https://connect.mailerlite.com/api/groups', ['limit' => 100]);
+
+            if (! $response->successful()) {
+                return [];
+            }
+
+            $names = [];
+            foreach ($response->json('data') ?? [] as $group) {
+                if (array_key_exists($group['id'], self::GROUPS)) {
+                    $names[$group['id']] = $group['name'];
+                }
+            }
+
+            return $names;
+        });
     }
 
     /**
@@ -108,8 +297,10 @@ class HelpScoutMailerliteStatusController extends Controller
 <meta charset="utf-8">
 <style>
   body { margin: 0; padding: 8px 4px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; color: #223; }
-  p { margin: 0; }
+  p { margin: 0 0 8px; }
   .muted { color: #999; }
+  .group-row { display: block; margin: 2px 0; }
+  button { margin-top: 8px; font-size: 12px; }
 </style>
 </head>
 <body>{$bodyHtml}</body>
@@ -122,46 +313,5 @@ HTML;
                 'Content-Security-Policy',
                 "frame-ancestors 'self' https://secure.helpscout.net https://*.helpscout.net https://*.helpscoutapp.com;"
             );
-    }
-
-    /**
-     * MailerLite subscriber "status" (active, unsubscribed, unconfirmed, bounced,
-     * junk), 'not_found' if no subscriber exists for that email, or null on a
-     * lookup failure (API not configured / request error). Cached briefly per
-     * email to avoid hammering MailerLite on sidebar reloads.
-     */
-    private function mailerliteStatus(string $email): ?string
-    {
-        $apiKey = config('services.mailerlite.api_key');
-        if (empty($apiKey)) {
-            return null;
-        }
-
-        $cacheKey = 'mailerlite_status_' . md5($email);
-        $cached   = Cache::get($cacheKey);
-        if ($cached !== null) {
-            return $cached;
-        }
-
-        $response = Http::withToken($apiKey)
-            ->acceptJson()
-            ->get('https://connect.mailerlite.com/api/subscribers/' . rawurlencode($email));
-
-        if ($response->status() === 404) {
-            Cache::put($cacheKey, 'not_found', 300);
-            return 'not_found';
-        }
-
-        if (! $response->successful()) {
-            Log::warning('MailerLite status lookup failed', [
-                'status' => $response->status(),
-            ]);
-            return null;
-        }
-
-        $status = $response->json('data.status');
-        Cache::put($cacheKey, $status, 300);
-
-        return $status;
     }
 }
