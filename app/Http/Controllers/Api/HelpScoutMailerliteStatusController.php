@@ -151,14 +151,30 @@ class HelpScoutMailerliteStatusController extends Controller
         }
 
         $body = $statusLine . sprintf(
-            '<form method="POST" action="/api/helpscout/mailerlite-status">
+            '<form id="mlform" method="POST" action="/api/helpscout/mailerlite-status">
                 <input type="hidden" name="customer_id" value="%s">
                 <input type="hidden" name="email" value="%s">
                 <input type="hidden" name="expiry" value="%s">
                 <input type="hidden" name="token" value="%s">
                 %s
                 <button type="submit">Update</button>
-            </form>',
+            </form>
+            <script>
+                // HelpScout embeds this page in a sandboxed iframe that permits script
+                // execution but not form-navigation — a plain <form method="POST"> submit
+                // silently does nothing there, so submission goes through fetch() instead
+                // and swaps the whole document for the freshly-rendered response.
+                document.getElementById("mlform").addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    fetch(this.action, { method: "POST", body: new FormData(this) })
+                        .then(function (r) { return r.text(); })
+                        .then(function (html) {
+                            document.open();
+                            document.write(html);
+                            document.close();
+                        });
+                });
+            </script>',
             htmlspecialchars((string) $customerId, ENT_QUOTES),
             htmlspecialchars($email, ENT_QUOTES),
             htmlspecialchars((string) $expiry, ENT_QUOTES),
