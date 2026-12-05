@@ -151,22 +151,33 @@ class HelpScoutMailerliteStatusController extends Controller
         }
 
         $body = $statusLine . sprintf(
-            '<form id="mlform" method="POST" action="/api/helpscout/mailerlite-status">
-                <input type="hidden" name="customer_id" value="%s">
-                <input type="hidden" name="email" value="%s">
-                <input type="hidden" name="expiry" value="%s">
-                <input type="hidden" name="token" value="%s">
+            '<div id="mlpanel">
+                <input type="hidden" id="ml_customer_id" value="%s">
+                <input type="hidden" id="ml_email" value="%s">
+                <input type="hidden" id="ml_expiry" value="%s">
+                <input type="hidden" id="ml_token" value="%s">
                 %s
-                <button type="submit">Update</button>
-            </form>
+                <button type="button" id="ml_update_btn">Update</button>
+            </div>
             <script>
-                // HelpScout embeds this page in a sandboxed iframe that permits script
-                // execution but not form-navigation — a plain <form method="POST"> submit
-                // silently does nothing there, so submission goes through fetch() instead
-                // and swaps the whole document for the freshly-rendered response.
-                document.getElementById("mlform").addEventListener("submit", function (e) {
-                    e.preventDefault();
-                    fetch(this.action, { method: "POST", body: new FormData(this) })
+                // HelpScout embeds this page in a sandboxed iframe that blocks form
+                // submission entirely (not just navigation) — a <form>\'s "submit" event
+                // never even fires there. A plain button + manual fetch() sidesteps form
+                // semantics altogether, so it still works inside the sandbox.
+                document.getElementById("ml_update_btn").addEventListener("click", function () {
+                    var body = new URLSearchParams();
+                    body.set("customer_id", document.getElementById("ml_customer_id").value);
+                    body.set("email", document.getElementById("ml_email").value);
+                    body.set("expiry", document.getElementById("ml_expiry").value);
+                    body.set("token", document.getElementById("ml_token").value);
+                    document.querySelectorAll(\'input[name="groups[]"]:checked\').forEach(function (cb) {
+                        body.append("groups[]", cb.value);
+                    });
+                    fetch("/api/helpscout/mailerlite-status", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                        body: body.toString(),
+                    })
                         .then(function (r) { return r.text(); })
                         .then(function (html) {
                             document.open();
