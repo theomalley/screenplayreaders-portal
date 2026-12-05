@@ -19,10 +19,10 @@ class ReaderNotificationServiceDelayTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function enable(int $lookbackHours = 24, bool $rushExempt = false): void
+    private function enable(int $lookbackMinutes = 1440, bool $rushExempt = false): void
     {
         Setting::setValue('assignment_delay_enabled', '1');
-        Setting::setValue('assignment_delay_lookback_hours', $lookbackHours);
+        Setting::setValue('assignment_delay_lookback_minutes', $lookbackMinutes);
         Setting::setValue('assignment_delay_rush_exempt', $rushExempt ? '1' : '0');
     }
 
@@ -76,7 +76,7 @@ class ReaderNotificationServiceDelayTest extends TestCase
         Mail::fake();
         Queue::fake();
         $this->enable();
-        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_hours' => 1, 'sort_order' => 0]);
+        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_minutes' => 60, 'sort_order' => 0]);
 
         $tier1 = Tier::create(['name' => 'Tier 1', 'position' => 1]);
         $reader = $this->makeReader([$tier1->id]);
@@ -97,7 +97,7 @@ class ReaderNotificationServiceDelayTest extends TestCase
         Mail::fake();
         Queue::fake();
         $this->enable();
-        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_hours' => 1, 'sort_order' => 0]);
+        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_minutes' => 60, 'sort_order' => 0]);
 
         $tier1 = Tier::create(['name' => 'Tier 1', 'position' => 1]);
         $reader = $this->makeReader([$tier1->id]);
@@ -115,7 +115,7 @@ class ReaderNotificationServiceDelayTest extends TestCase
     {
         Mail::fake();
         Queue::fake();
-        AssignmentDelayTier::create(['min_completed_count' => 0, 'delay_hours' => 100, 'sort_order' => 0]);
+        AssignmentDelayTier::create(['min_completed_count' => 0, 'delay_minutes' => 6000, 'sort_order' => 0]);
 
         $tier1 = Tier::create(['name' => 'Tier 1', 'position' => 1]);
         $reader = $this->makeReader([$tier1->id]);

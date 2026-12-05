@@ -420,7 +420,7 @@ class SettingController extends Controller
     }
 
     /**
-     * Assignment Delay scalars: on/off, the global lookback window (hours) used by every tier,
+     * Assignment Delay scalars: on/off, the global lookback window (minutes) used by every tier,
      * and whether rush assignments are exempt from the delay entirely. See
      * App\Services\AssignmentDelayService.
      */
@@ -429,19 +429,19 @@ class SettingController extends Controller
         $this->authorize('manage-settings');
 
         $data = $request->validate([
-            'lookback_hours' => ['required', 'integer', 'min:1', 'max:720'],
+            'lookback_minutes' => ['required', 'integer', 'min:1', 'max:43200'],
         ]);
 
         Setting::setValue('assignment_delay_enabled', $request->boolean('assignment_delay_enabled') ? '1' : '0');
-        Setting::setValue('assignment_delay_lookback_hours', $data['lookback_hours']);
+        Setting::setValue('assignment_delay_lookback_minutes', $data['lookback_minutes']);
         Setting::setValue('assignment_delay_rush_exempt', $request->boolean('assignment_delay_rush_exempt') ? '1' : '0');
 
         return redirect()->route('settings.services.assignment-delay')->with('success', 'Assignment delay settings updated.');
     }
 
     /**
-     * Tiered rules (completed-assignments-in-window threshold -> delay hours). The whole list is
-     * resubmitted on every save (same convention as updateVideoConsultingDurations()); unlike
+     * Tiered rules (completed-assignments-in-window threshold -> delay minutes). The whole list
+     * is resubmitted on every save (same convention as updateVideoConsultingDurations()); unlike
      * video consulting durations, no rows reference a tier, so one missing from the resubmission
      * is simply deleted — no canBeDeleted()-style guard needed.
      */
@@ -453,7 +453,7 @@ class SettingController extends Controller
             'tiers'                        => 'nullable|array',
             'tiers.*.id'                   => 'nullable|integer',
             'tiers.*.min_completed_count'  => 'required|integer|min:0|max:1000',
-            'tiers.*.delay_hours'          => 'required|numeric|min:0|max:720',
+            'tiers.*.delay_minutes'        => 'required|integer|min:0|max:43200',
         ]);
 
         $rows = $data['tiers'] ?? [];
@@ -468,7 +468,7 @@ class SettingController extends Controller
         foreach ($rows as $i => $row) {
             $attrs = [
                 'min_completed_count' => (int) $row['min_completed_count'],
-                'delay_hours'         => (float) $row['delay_hours'],
+                'delay_minutes'       => (int) $row['delay_minutes'],
                 'sort_order'          => $i,
             ];
 

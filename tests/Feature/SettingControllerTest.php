@@ -175,12 +175,12 @@ class SettingControllerTest extends TestCase
 
         $response = $this->actingAs($admin)->patch('/settings/assignment-delay', [
             'assignment_delay_enabled'     => '1',
-            'lookback_hours'               => 48,
+            'lookback_minutes'             => 2880,
             'assignment_delay_rush_exempt' => '1',
         ]);
 
         $response->assertRedirect(route('settings.services.assignment-delay'));
-        $this->assertSame(['enabled' => true, 'lookback_hours' => 48, 'rush_exempt' => true], \App\Models\Setting::getAssignmentDelaySettings());
+        $this->assertSame(['enabled' => true, 'lookback_minutes' => 2880, 'rush_exempt' => true], \App\Models\Setting::getAssignmentDelaySettings());
     }
 
     public function test_admin_can_save_assignment_delay_tiers(): void
@@ -189,14 +189,14 @@ class SettingControllerTest extends TestCase
 
         $response = $this->actingAs($admin)->patch('/settings/assignment-delay-tiers', [
             'tiers' => [
-                ['id' => null, 'min_completed_count' => 1, 'delay_hours' => 1],
-                ['id' => null, 'min_completed_count' => 2, 'delay_hours' => 2],
+                ['id' => null, 'min_completed_count' => 1, 'delay_minutes' => 60],
+                ['id' => null, 'min_completed_count' => 2, 'delay_minutes' => 120],
             ],
         ]);
 
         $response->assertRedirect(route('settings.services.assignment-delay'));
-        $this->assertDatabaseHas('assignment_delay_tiers', ['min_completed_count' => 1, 'delay_hours' => 1]);
-        $this->assertDatabaseHas('assignment_delay_tiers', ['min_completed_count' => 2, 'delay_hours' => 2]);
+        $this->assertDatabaseHas('assignment_delay_tiers', ['min_completed_count' => 1, 'delay_minutes' => 60]);
+        $this->assertDatabaseHas('assignment_delay_tiers', ['min_completed_count' => 2, 'delay_minutes' => 120]);
     }
 
     public function test_assignment_delay_tiers_with_duplicate_thresholds_are_rejected(): void
@@ -205,8 +205,8 @@ class SettingControllerTest extends TestCase
 
         $response = $this->actingAs($admin)->patch('/settings/assignment-delay-tiers', [
             'tiers' => [
-                ['id' => null, 'min_completed_count' => 1, 'delay_hours' => 1],
-                ['id' => null, 'min_completed_count' => 1, 'delay_hours' => 3],
+                ['id' => null, 'min_completed_count' => 1, 'delay_minutes' => 60],
+                ['id' => null, 'min_completed_count' => 1, 'delay_minutes' => 180],
             ],
         ]);
 
@@ -218,7 +218,7 @@ class SettingControllerTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
-        $tier = \App\Models\AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_hours' => 1, 'sort_order' => 0]);
+        $tier = \App\Models\AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_minutes' => 60, 'sort_order' => 0]);
 
         $this->actingAs($admin)->patch('/settings/assignment-delay-tiers', ['tiers' => []]);
 

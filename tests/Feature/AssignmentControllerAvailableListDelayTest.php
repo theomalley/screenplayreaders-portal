@@ -19,10 +19,10 @@ class AssignmentControllerAvailableListDelayTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function enable(int $lookbackHours = 24, bool $rushExempt = false): void
+    private function enable(int $lookbackMinutes = 1440, bool $rushExempt = false): void
     {
         Setting::setValue('assignment_delay_enabled', '1');
-        Setting::setValue('assignment_delay_lookback_hours', $lookbackHours);
+        Setting::setValue('assignment_delay_lookback_minutes', $lookbackMinutes);
         Setting::setValue('assignment_delay_rush_exempt', $rushExempt ? '1' : '0');
     }
 
@@ -70,7 +70,7 @@ class AssignmentControllerAvailableListDelayTest extends TestCase
     public function test_still_delayed_assignment_is_excluded_from_the_list(): void
     {
         $this->enable();
-        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_hours' => 1, 'sort_order' => 0]);
+        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_minutes' => 60, 'sort_order' => 0]);
 
         $tier1 = Tier::create(['name' => 'Tier 1', 'position' => 1]);
         $reader = $this->makeReader([$tier1->id]);
@@ -87,7 +87,7 @@ class AssignmentControllerAvailableListDelayTest extends TestCase
     public function test_assignment_appears_once_delay_elapses(): void
     {
         $this->enable();
-        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_hours' => 1, 'sort_order' => 0]);
+        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_minutes' => 60, 'sort_order' => 0]);
 
         $tier1 = Tier::create(['name' => 'Tier 1', 'position' => 1]);
         $reader = $this->makeReader([$tier1->id]);
@@ -104,7 +104,7 @@ class AssignmentControllerAvailableListDelayTest extends TestCase
     public function test_reader_with_no_recent_completions_sees_it_immediately(): void
     {
         $this->enable();
-        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_hours' => 1, 'sort_order' => 0]);
+        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_minutes' => 60, 'sort_order' => 0]);
 
         $tier1 = Tier::create(['name' => 'Tier 1', 'position' => 1]);
         $reader = $this->makeReader([$tier1->id]);
@@ -121,7 +121,7 @@ class AssignmentControllerAvailableListDelayTest extends TestCase
     public function test_visibility_is_recomputed_live_not_snapshotted(): void
     {
         $this->enable();
-        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_hours' => 1, 'sort_order' => 0]);
+        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_minutes' => 60, 'sort_order' => 0]);
 
         $tier1 = Tier::create(['name' => 'Tier 1', 'position' => 1]);
         $reader = $this->makeReader([$tier1->id]);
@@ -141,7 +141,7 @@ class AssignmentControllerAvailableListDelayTest extends TestCase
     public function test_rush_assignment_is_not_delayed_when_rush_is_exempt(): void
     {
         $this->enable(rushExempt: true);
-        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_hours' => 1, 'sort_order' => 0]);
+        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_minutes' => 60, 'sort_order' => 0]);
 
         $tier1 = Tier::create(['name' => 'Tier 1', 'position' => 1]);
         $reader = $this->makeReader([$tier1->id]);

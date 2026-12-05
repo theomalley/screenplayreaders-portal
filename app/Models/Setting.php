@@ -1,5 +1,7 @@
 <?php
 
+// v1.23 — 2026-12-05 | Switch Assignment Delay's lookback window from hours to minutes — see
+//                      database/migrations/2026_12_05_000001_convert_assignment_delay_to_minutes.php.
 // v1.22 — 2026-12-04 | Add ASSIGNMENT_DELAY_DEFAULTS and getAssignmentDelaySettings() —
 //                      admin-configurable on/off, lookback window (hours), and rush-exemption
 //                      toggle for App\Services\AssignmentDelayService. Tier rows (completed-count
@@ -657,21 +659,21 @@ HTML;
 
     /**
      * Assignment Delay feature defaults — see App\Services\AssignmentDelayService. Tier rows
-     * (completed-count threshold -> delay hours) are not scalar settings; they live in their
+     * (completed-count threshold -> delay minutes) are not scalar settings; they live in their
      * own assignment_delay_tiers table (App\Models\AssignmentDelayTier).
      */
     public const ASSIGNMENT_DELAY_DEFAULTS = [
-        'enabled'        => false,
-        'lookback_hours' => 24,
-        'rush_exempt'    => true,
+        'enabled'          => false,
+        'lookback_minutes' => 1440,
+        'rush_exempt'      => true,
     ];
 
     public static function getAssignmentDelaySettings(): array
     {
         return [
-            'enabled'        => (bool) self::getValue('assignment_delay_enabled', self::ASSIGNMENT_DELAY_DEFAULTS['enabled']),
-            'lookback_hours' => (int) self::getValue('assignment_delay_lookback_hours', self::ASSIGNMENT_DELAY_DEFAULTS['lookback_hours']),
-            'rush_exempt'    => (bool) self::getValue('assignment_delay_rush_exempt', self::ASSIGNMENT_DELAY_DEFAULTS['rush_exempt']),
+            'enabled'          => (bool) self::getValue('assignment_delay_enabled', self::ASSIGNMENT_DELAY_DEFAULTS['enabled']),
+            'lookback_minutes' => (int) self::getValue('assignment_delay_lookback_minutes', self::ASSIGNMENT_DELAY_DEFAULTS['lookback_minutes']),
+            'rush_exempt'      => (bool) self::getValue('assignment_delay_rush_exempt', self::ASSIGNMENT_DELAY_DEFAULTS['rush_exempt']),
         ];
     }
 }

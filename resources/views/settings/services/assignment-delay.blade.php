@@ -38,15 +38,15 @@
                     </label>
 
                     <div class="mt-4 pt-4 border-t border-gray-100">
-                        <x-input-label value="Lookback window (hours)" />
+                        <x-input-label value="Lookback window (minutes)" />
                         <p class="text-xs text-gray-500 mb-2">
                             How far back to count a reader's completed assignments. Shared by every tier below.
                         </p>
-                        <input type="number" name="lookback_hours"
-                               value="{{ old('lookback_hours', $assignmentDelaySettings['lookback_hours']) }}"
-                               min="1" max="720" step="1"
+                        <input type="number" name="lookback_minutes"
+                               value="{{ old('lookback_minutes', $assignmentDelaySettings['lookback_minutes']) }}"
+                               min="1" max="43200" step="1"
                                class="w-24 border-gray-300 rounded-md shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500" />
-                        <x-input-error :messages="$errors->get('lookback_hours')" class="mt-1" />
+                        <x-input-error :messages="$errors->get('lookback_minutes')" class="mt-1" />
                     </div>
 
                     <label class="flex items-center gap-3 cursor-pointer mt-4 pt-4 border-t border-gray-100">
@@ -71,10 +71,10 @@
                      tiers: {{ Js::from($assignmentDelayTiers->map(fn($t) => [
                          'id'                   => $t->id,
                          'min_completed_count'  => $t->min_completed_count,
-                         'delay_hours'          => (string) $t->delay_hours,
+                         'delay_minutes'        => $t->delay_minutes,
                      ])->values()) }},
                      addTier() {
-                         this.tiers.push({ id: null, min_completed_count: 1, delay_hours: '1.00' });
+                         this.tiers.push({ id: null, min_completed_count: 1, delay_minutes: 60 });
                          this.$nextTick(() => {
                              const inputs = this.$el.querySelectorAll('input[name*=\'[min_completed_count]\']');
                              inputs[inputs.length - 1]?.focus();
@@ -87,7 +87,7 @@
                 <h3 class="text-sm font-semibold text-gray-800 mb-1">Delay Tiers</h3>
                 <p class="text-xs text-gray-500 mb-4">
                     If a reader has completed at least this many assignments within the lookback window above,
-                    they wait this many hours before a new assignment becomes visible/notified to them. When a
+                    they wait this many minutes before a new assignment becomes visible/notified to them. When a
                     reader qualifies for more than one tier, the highest-threshold tier they qualify for wins.
                 </p>
 
@@ -102,7 +102,7 @@
                             <thead>
                                 <tr class="text-xs text-gray-500 uppercase tracking-wide border-b border-gray-100">
                                     <th class="text-center py-2 px-2 font-medium w-56">Completed Assignments (in window) &ge;</th>
-                                    <th class="text-center py-2 px-2 font-medium w-32">Delay (hours)</th>
+                                    <th class="text-center py-2 px-2 font-medium w-32">Delay (minutes)</th>
                                     <th class="w-10"></th>
                                 </tr>
                             </thead>
@@ -116,8 +116,8 @@
                                                    class="w-full text-center text-sm border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-indigo-400">
                                         </td>
                                         <td class="py-2 px-2">
-                                            <input type="number" :name="'tiers[' + idx + '][delay_hours]'" x-model="tier.delay_hours"
-                                                   min="0" max="720" step="0.25" required
+                                            <input type="number" :name="'tiers[' + idx + '][delay_minutes]'" x-model="tier.delay_minutes"
+                                                   min="0" max="43200" step="1" required
                                                    class="w-full text-center text-sm border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-indigo-400">
                                         </td>
                                         <td class="py-2 px-2 text-center">

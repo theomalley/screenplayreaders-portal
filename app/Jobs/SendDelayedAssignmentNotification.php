@@ -45,8 +45,8 @@ class SendDelayedAssignmentNotification implements ShouldQueue
 
         // The reader may have completed more work during the wait and escalated into a
         // longer-delay tier — reschedule for the fresh remaining time instead of sending or
-        // dropping. Bounded, not an infinite loop: delayHoursFor() is capped at the largest
-        // configured tier's delay_hours, and unassigned_at is fixed, so there's a hard finite
+        // dropping. Bounded, not an infinite loop: delayMinutesFor() is capped at the largest
+        // configured tier's delay_minutes, and unassigned_at is fixed, so there's a hard finite
         // horizon after which this can only return 0.
         $remaining = $delayService->remainingDelaySeconds($reader, $assignment);
         if ($remaining > 0) {

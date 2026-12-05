@@ -14,10 +14,10 @@ class AssignmentDelayPolicyTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function enable(int $lookbackHours = 24, bool $rushExempt = false): void
+    private function enable(int $lookbackMinutes = 1440, bool $rushExempt = false): void
     {
         Setting::setValue('assignment_delay_enabled', '1');
-        Setting::setValue('assignment_delay_lookback_hours', $lookbackHours);
+        Setting::setValue('assignment_delay_lookback_minutes', $lookbackMinutes);
         Setting::setValue('assignment_delay_rush_exempt', $rushExempt ? '1' : '0');
     }
 
@@ -56,7 +56,7 @@ class AssignmentDelayPolicyTest extends TestCase
     public function test_reader_still_inside_delay_window_cannot_accept(): void
     {
         $this->enable();
-        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_hours' => 1, 'sort_order' => 0]);
+        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_minutes' => 60, 'sort_order' => 0]);
 
         $tier1 = Tier::create(['name' => 'Tier 1', 'position' => 1]);
         $reader = $this->makeReader([$tier1->id]);
@@ -75,7 +75,7 @@ class AssignmentDelayPolicyTest extends TestCase
     public function test_reader_can_accept_once_delay_elapses(): void
     {
         $this->enable();
-        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_hours' => 1, 'sort_order' => 0]);
+        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_minutes' => 60, 'sort_order' => 0]);
 
         $tier1 = Tier::create(['name' => 'Tier 1', 'position' => 1]);
         $reader = $this->makeReader([$tier1->id]);
@@ -94,7 +94,7 @@ class AssignmentDelayPolicyTest extends TestCase
     public function test_admin_and_editor_always_bypass_the_delay(): void
     {
         $this->enable();
-        AssignmentDelayTier::create(['min_completed_count' => 0, 'delay_hours' => 100, 'sort_order' => 0]);
+        AssignmentDelayTier::create(['min_completed_count' => 0, 'delay_minutes' => 6000, 'sort_order' => 0]);
 
         $tier1 = Tier::create(['name' => 'Tier 1', 'position' => 1]);
         $admin = User::factory()->create(['role' => 'admin']);
@@ -109,7 +109,7 @@ class AssignmentDelayPolicyTest extends TestCase
     public function test_rush_assignment_bypasses_the_delay_when_rush_is_exempt(): void
     {
         $this->enable(rushExempt: true);
-        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_hours' => 1, 'sort_order' => 0]);
+        AssignmentDelayTier::create(['min_completed_count' => 1, 'delay_minutes' => 60, 'sort_order' => 0]);
 
         $tier1 = Tier::create(['name' => 'Tier 1', 'position' => 1]);
         $reader = $this->makeReader([$tier1->id]);
@@ -127,7 +127,7 @@ class AssignmentDelayPolicyTest extends TestCase
 
     public function test_feature_disabled_never_delays_anyone(): void
     {
-        AssignmentDelayTier::create(['min_completed_count' => 0, 'delay_hours' => 100, 'sort_order' => 0]);
+        AssignmentDelayTier::create(['min_completed_count' => 0, 'delay_minutes' => 6000, 'sort_order' => 0]);
 
         $tier1 = Tier::create(['name' => 'Tier 1', 'position' => 1]);
         $reader = $this->makeReader([$tier1->id]);

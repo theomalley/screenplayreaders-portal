@@ -328,7 +328,7 @@ class AssignmentController extends Controller
         $delayService = app(\App\Services\AssignmentDelayService::class);
 
         $available = Assignment::available($user->id, $viewableGroups)
-            ->notDelayedFor($delayService->delayHoursFor($user), $delayService->rushExempt())
+            ->notDelayedFor($delayService->delayMinutesFor($user), $delayService->rushExempt())
             ->with(['requestedReader.readerProfile', 'videoConsultingHold'])
             ->orderByRaw('rush DESC')
             ->orderBy('unassigned_at', 'asc')

@@ -734,18 +734,18 @@ class Assignment extends Model
 
     /**
      * Excludes assignments still delay-gated for a specific reader under the admin-configured
-     * "Assignment Delay" feature (App\Services\AssignmentDelayService) — $delayHours is that
+     * "Assignment Delay" feature (App\Services\AssignmentDelayService) — $delayMinutes is that
      * reader's own current delay (0 = feature off / reader not currently delayed, filters
      * nothing). $rushExempt mirrors the admin's "exempt rush from delay" toggle.
      */
-    public function scopeNotDelayedFor($query, float $delayHours, bool $rushExempt)
+    public function scopeNotDelayedFor($query, int $delayMinutes, bool $rushExempt)
     {
-        if ($delayHours <= 0) {
+        if ($delayMinutes <= 0) {
             return $query;
         }
 
-        return $query->where(function ($q) use ($delayHours, $rushExempt) {
-            $q->where('unassigned_at', '<=', now()->subHours($delayHours));
+        return $query->where(function ($q) use ($delayMinutes, $rushExempt) {
+            $q->where('unassigned_at', '<=', now()->subMinutes($delayMinutes));
 
             if ($rushExempt) {
                 $q->orWhere('rush', true);
