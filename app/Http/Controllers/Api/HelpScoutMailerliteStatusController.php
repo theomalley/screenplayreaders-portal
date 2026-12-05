@@ -165,6 +165,8 @@ class HelpScoutMailerliteStatusController extends Controller
                 // never even fires there. A plain button + manual fetch() sidesteps form
                 // semantics altogether, so it still works inside the sandbox.
                 document.getElementById("ml_update_btn").addEventListener("click", function () {
+                    this.textContent = "Updating...";
+                    this.disabled = true;
                     var body = new URLSearchParams();
                     body.set("customer_id", document.getElementById("ml_customer_id").value);
                     body.set("email", document.getElementById("ml_email").value);
@@ -183,6 +185,9 @@ class HelpScoutMailerliteStatusController extends Controller
                             document.open();
                             document.write(html);
                             document.close();
+                        })
+                        .catch(function (err) {
+                            document.getElementById("ml_update_btn").textContent = "Error — " + err.message;
                         });
                 });
             </script>',
