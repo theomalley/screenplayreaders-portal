@@ -1,5 +1,14 @@
 <?php
 
+// v1.1 — 2026-12-05 | Forge's default nginx site.conf also forces X-Frame-Options on
+//                     every 2xx response (add_header without "always" — only fires on
+//                     2xx/3xx, which is why a 401 test didn't show it) — same symptom
+//                     as the Cloudways WAF this was built to escape, just a different
+//                     cause, and not fixable without root/sudo on the box. Added a
+//                     Content-Security-Policy: frame-ancestors header instead: per
+//                     spec, a browser that understands frame-ancestors ignores
+//                     X-Frame-Options entirely when both are present, so this doesn't
+//                     need nginx's header removed, just outvoted.
 // v1.0 — 2026-12-05 | Content URL for a HelpScout "Dynamic App" (classic Custom App,
 //                     sidebar panel) showing whether a conversation's customer is a
 //                     MailerLite subscriber. Originally built on the WordPress theme
@@ -35,7 +44,7 @@ class HelpScoutMailerliteStatusController extends Controller
         $secret = config('services.helpscout.app_secret');
 
         if (empty($secret)) {
-            return response()->json(['html' => '<p class="muted">App not configured.</p>']);
+            return $this->jsonWithFrameAncestors(['html' => '<p class="muted">App not configured.</p>']);
         }
 
         $params    = $request->query();
@@ -52,32 +61,46 @@ class HelpScoutMailerliteStatusController extends Controller
         $customerId = (int) ($params['customer-id'] ?? 0);
 
         if (! $customerId) {
-            return response()->json(['html' => '<p class="muted">No customer on this conversation.</p>']);
+            return $this->jsonWithFrameAncestors(['html' => '<p class="muted">No customer on this conversation.</p>']);
         }
 
         $email = app(HelpScoutService::class)->getCustomerEmail($customerId);
 
         if (empty($email)) {
-            return response()->json(['html' => '<p class="muted">No email address on this contact.</p>']);
+            return $this->jsonWithFrameAncestors(['html' => '<p class="muted">No email address on this contact.</p>']);
         }
 
         $status = $this->mailerliteStatus($email);
 
         if ($status === null) {
-            return response()->json(['html' => '<p class="muted">MailerLite status unavailable right now.</p>']);
+            return $this->jsonWithFrameAncestors(['html' => '<p class="muted">MailerLite status unavailable right now.</p>']);
         }
 
         $subscribed = $status === 'active';
         $label      = $subscribed ? 'Subscribed' : 'Not subscribed';
         $color      = $subscribed ? '#2e7d32' : '#999999';
 
-        return response()->json([
+        return $this->jsonWithFrameAncestors([
             'html' => sprintf(
                 '<p><strong>MailerLite:</strong> <span style="color:%s;">%s</span></p>',
                 $color,
                 $label
             ),
         ]);
+    }
+
+    /**
+     * Forge's default nginx config forces X-Frame-Options: SAMEORIGIN on every 2xx
+     * response (see v1.1 changelog note above) — adding this CSP header lets browsers
+     * that support frame-ancestors ignore it and allow HelpScout's own domains to
+     * frame this response.
+     */
+    private function jsonWithFrameAncestors(array $data): JsonResponse
+    {
+        return response()->json($data)->header(
+            'Content-Security-Policy',
+            "frame-ancestors 'self' https://secure.helpscout.net https://*.helpscout.net https://*.helpscoutapp.com;"
+        );
     }
 
     /**
