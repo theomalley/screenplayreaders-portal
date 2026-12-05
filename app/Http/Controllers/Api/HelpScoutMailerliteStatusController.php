@@ -118,10 +118,14 @@ class HelpScoutMailerliteStatusController extends Controller
 
         $this->applyGroupMembership($email, $checkedGroupIds);
 
-        return $this->renderPanel($customerId, $email);
+        // Render from the state we just submitted rather than re-fetching from
+        // MailerLite immediately: the GET right after those group POST/DELETE
+        // calls can still return the pre-update membership (eventual consistency),
+        // which is what was making every checkbox appear to revert.
+        return $this->renderPanel($customerId, $email, $checkedGroupIds);
     }
 
-    private function renderPanel(int $customerId, string $email): Response
+    private function renderPanel(int $customerId, string $email, ?array $overrideGroupIds = null): Response
     {
         $subscriber = $this->fetchSubscriber($email);
 
@@ -133,7 +137,7 @@ class HelpScoutMailerliteStatusController extends Controller
                 $subscriber['status'] === 'active' ? 'Subscribed' : 'Not subscribed'
             );
 
-        $currentGroupIds = $subscriber['group_ids'] ?? [];
+        $currentGroupIds = array_map('strval', $overrideGroupIds ?? ($subscriber['group_ids'] ?? []));
         $groupNames      = $this->groupNames();
         $expiry          = time() + self::FORM_TOKEN_TTL;
         $token           = $this->formToken($customerId, $email, $expiry);
