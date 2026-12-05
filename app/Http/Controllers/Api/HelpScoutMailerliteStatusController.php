@@ -116,6 +116,13 @@ class HelpScoutMailerliteStatusController extends Controller
             array_keys(self::GROUPS)
         ));
 
+        Log::info('MailerLite panel: update() received', [
+            'content_type'      => $request->header('Content-Type'),
+            'all_input'         => $request->all(),
+            'raw_groups_input'  => $request->input('groups', []),
+            'checked_group_ids' => $checkedGroupIds,
+        ]);
+
         $this->applyGroupMembership($email, $checkedGroupIds);
 
         // Render from the state we just submitted rather than re-fetching from
@@ -264,29 +271,47 @@ class HelpScoutMailerliteStatusController extends Controller
 
         $subscriber = $this->fetchSubscriber($email);
 
+        Log::info('MailerLite panel: applyGroupMembership() subscriber lookup', [
+            'email'              => $email,
+            'checked_group_ids'  => $checkedGroupIds,
+            'subscriber'         => $subscriber,
+        ]);
+
         if ($subscriber === null) {
             if (empty($checkedGroupIds)) {
                 return;
             }
 
-            Http::withToken($apiKey)->acceptJson()->post('https://connect.mailerlite.com/api/subscribers', [
+            $r = Http::withToken($apiKey)->acceptJson()->post('https://connect.mailerlite.com/api/subscribers', [
                 'email'  => $email,
                 'groups' => $checkedGroupIds,
             ]);
+            Log::info('MailerLite panel: upsert subscriber', ['status' => $r->status(), 'body' => $r->body()]);
             return;
         }
 
         $subscriberId = $subscriber['id'];
         $currentIds   = array_intersect($subscriber['group_ids'], array_keys(self::GROUPS));
+        $toAdd        = array_diff($checkedGroupIds, $currentIds);
+        $toRemove     = array_diff($currentIds, $checkedGroupIds);
 
-        foreach (array_diff($checkedGroupIds, $currentIds) as $groupId) {
-            Http::withToken($apiKey)->acceptJson()
+        Log::info('MailerLite panel: group diff', [
+            'subscriber_id' => $subscriberId,
+            'current_ids'   => $currentIds,
+            'to_add'        => $toAdd,
+            'to_remove'     => $toRemove,
+        ]);
+
+        foreach ($toAdd as $groupId) {
+            $r = Http::withToken($apiKey)->acceptJson()
                 ->post("https://connect.mailerlite.com/api/subscribers/{$subscriberId}/groups/{$groupId}");
+            Log::info('MailerLite panel: add group', ['group_id' => $groupId, 'status' => $r->status(), 'body' => $r->body()]);
         }
 
-        foreach (array_diff($currentIds, $checkedGroupIds) as $groupId) {
-            Http::withToken($apiKey)->acceptJson()
+        foreach ($toRemove as $groupId) {
+            $r = Http::withToken($apiKey)->acceptJson()
                 ->delete("https://connect.mailerlite.com/api/subscribers/{$subscriberId}/groups/{$groupId}");
+            Log::info('MailerLite panel: remove group', ['group_id' => $groupId, 'status' => $r->status(), 'body' => $r->body()]);
         }
     }
 
